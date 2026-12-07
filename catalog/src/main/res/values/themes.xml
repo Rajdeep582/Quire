@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QuireCatalog" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF0E0E0D</item>
+    </style>
+</resources>

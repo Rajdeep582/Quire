@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Phase | 2 — Product Definition |
-| Status | Gate: awaiting owner approval (scope, backlog, name) |
-| Done | Phase 0; Phase 1 approved (backend Supabase, minSdk 30, ADRs 0001/0005/0007 accepted); `02-prd.md`, `02-backlog.md`, `02-traceability.md`, `02-flows.md` |
+| Phase | 3 — Design System and UX Specification |
+| Status | Gate: awaiting owner approval of visual direction |
+| Done | Phases 0–2 approved (name: **Quire**; V1 scope + backlog BL-1,2,3,4,5,6,7,8,9,10,13,16). Phase 3: `03-design-system.md`, `03-screens.md`, `core/designsystem` module (tokens, 25+ components, fonts, icons), `catalog` showcase app, 14 screenshots (7 sections × dark/light) in `docs/screenshots/` |
 | In progress | — |
-| Next | Phase 3 — Design System and UX Specification |
-| Deferred | Spikes S1–S7 → run on owner's phone at start of Phase 5 |
+| Next | Phase 4 — Architecture and Technical Design |
+| Deferred | Spikes S1–S7 → start of Phase 5 on owner's phone |
 | Blockers | None |

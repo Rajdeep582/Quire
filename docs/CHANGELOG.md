@@ -6,3 +6,8 @@
 - 2026-12-07: Phase 1 — `docs/01-research.md`, draft ADRs 0001 backend, 0002 sync, 0003 encryption, 0004 editor, 0005 navigation, 0006 AI provider.
 - 2026-12-07: Phase 1 approved. ADR-0001 (Supabase) and ADR-0005 (Navigation 3) accepted; ADR-0007 SDK levels (min 30 / target 37) added. Sign-in required (cloud copy of all data).
 - 2026-12-07: Phase 2 — PRD, expansion backlog, traceability matrix, IA + flows (Mermaid), name proposals.
+- 2026-12-08: Phase 2 approved; product name **Quire**; package `com.rajdeepbiswas.quire`.
+- 2026-12-08: Phase 3 — design system spec, screen specs, Gradle project scaffold (Kotlin DSL, version catalog, `build-logic` convention plugins), `core:designsystem`, `catalog` app, Roborazzi dark/light screenshots.
+  - Versions (`gradle/libs.versions.toml`): AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3, Compose BOM 2026.12.00, core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, Robolectric 4.18.1, Roborazzi 1.81.0, JUnit 4.13.2.
+  - compileSdk 37 minor 2 (Compose 1.13 requires ≥ 37.1), targetSdk 37, minSdk 30.
+  - Bundled OFL fonts: Inter, Newsreader, EB Garamond, Caveat, Courier Prime (subset). Icons: Lucide (ISC), converted by `scripts/lucide2vd.py`.
