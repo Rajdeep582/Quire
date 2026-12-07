@@ -1,6 +1,6 @@
 # 01 — Research and Feasibility (Phase 1)
 
-Status: **Draft — awaiting owner approval** · Date: 2026-12-07
+Status: **Approved 2026-12-07** (owner: full freedom; backend A, minSdk 30) · Date: 2026-12-07
 Roles: Android Architect, Backend Architect, Sync Engineer, Security Engineer, AI Specialist, QA.
 
 ## 0. Owner input and defaults applied
@@ -12,7 +12,7 @@ Owner said "go ahead" without answering Q1–Q15. Defaults applied (change any a
 | Q1 Backend | Best fit wins; Atlas evaluated as first-class candidate |
 | Q2 Release | Design to be **Play-policy compliant** (costs nothing; keeps option open) |
 | Q3 Device | Unknown → spikes listed with pass criteria, run once device is known |
-| Q4 Account | Sign-in required for sync; **local-only mode** offered (sync off) — confirm in Phase 2 |
+| Q4 Account | **Sign-in required** (owner wants cloud copy so uninstall loses nothing); no local-only mode |
 | Q5 Sign-in | Email/password + Google via Credential Manager |
 | Q6 Multi-device | Yes (sync designed for ≥2 devices) |
 | Q7 minSdk | **30** proposed (see §3) |
