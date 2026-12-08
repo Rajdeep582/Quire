@@ -1,0 +1,5 @@
+<resources>
+    <string name="diary_title">Diary</string>
+    <string name="diary_empty_title">Your private journal</string>
+    <string name="diary_empty_body">Encrypted on this phone before it ever reaches the cloud. Only you can read it.</string>
+</resources>

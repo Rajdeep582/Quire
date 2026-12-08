@@ -17,5 +17,28 @@ dependencyResolutionManagement {
 
 rootProject.name = "Quire"
 
+include(":app")
 include(":catalog")
+include(":baselineprofile")
+
+include(":core:model")
+include(":core:common")
 include(":core:designsystem")
+include(":core:ui")
+include(":core:navigation")
+include(":core:database")
+include(":core:datastore")
+include(":core:security")
+include(":core:network")
+include(":core:sync")
+include(":core:data")
+include(":core:notifications")
+include(":core:testing")
+
+include(":feature:auth")
+include(":feature:home")
+include(":feature:tasks")
+include(":feature:calendar")
+include(":feature:notes")
+include(":feature:diary")
+include(":feature:settings")

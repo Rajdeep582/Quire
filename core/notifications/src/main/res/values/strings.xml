@@ -1,0 +1,7 @@
+<resources>
+    <string name="channel_task_reminders">Task reminders</string>
+    <string name="channel_event_reminders">Event reminders</string>
+    <string name="channel_alarms">Alarms</string>
+    <string name="channel_daily_brief">Daily brief</string>
+    <string name="channel_sync">Sync &amp; system</string>
+</resources>

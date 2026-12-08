@@ -12,3 +12,6 @@
   - compileSdk 37 minor 2 (Compose 1.13 requires ≥ 37.1), targetSdk 37, minSdk 30.
   - Bundled OFL fonts: Inter, Newsreader, EB Garamond, Caveat, Courier Prime (subset). Icons: Lucide (ISC), converted by `scripts/lucide2vd.py`.
 - 2026-12-08: Phase 3 approved (accent Ink). Phase 4 architecture docs + ADRs 0008–0010; ADRs 0002/0003/0004/0006 accepted.
+- 2026-12-08: Phase 4 approved. Device tests on emulator (no physical phone).
+- 2026-12-08: Phase 5 foundation — modules, DI, Room 3, DataStore, Nav3 shell, Supabase auth, sync engine + tests, backend schema/RLS/RPCs + SQL tests, channels, CI, Baseline Profile module.
+  - Added to `libs.versions.toml`: KSP 2.3.15, Hilt 2.61, androidx.hilt 1.4.0, Room 3.0.3 (`androidx.room3`), sqlite 2.7.1 (bundled + framework for tests), Navigation 3 1.2.2, lifecycle-viewmodel-navigation3 2.11.1, DataStore 1.3.0, WorkManager 2.12.0, profileinstaller 1.4.1, benchmark 1.5.0, biometric 1.4.0, coroutines 1.11.0, serialization 1.13.0, collections-immutable 0.5.2, supabase-kt BOM 3.9.0 (auth, postgrest), Ktor OkHttp 3.6.2, Tink 1.24.0, Turbine 1.2.1, javax.inject 1, androidx.test.ext:junit 1.3.0.

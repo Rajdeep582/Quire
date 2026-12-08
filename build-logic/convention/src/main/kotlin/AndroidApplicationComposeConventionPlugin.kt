@@ -8,12 +8,11 @@ class AndroidApplicationComposeConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.android.application")
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         extensions.configure<ApplicationExtension> {
-            compileSdk = QuireSdk.COMPILE
-            compileSdkMinor = QuireSdk.COMPILE_MINOR
             defaultConfig {
                 minSdk = QuireSdk.MIN
                 targetSdk = QuireSdk.TARGET
             }
+            configureAndroidCommon(this)
             configureAndroidCompose(this)
         }
     }

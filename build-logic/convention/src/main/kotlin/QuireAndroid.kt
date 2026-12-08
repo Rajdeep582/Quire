@@ -2,8 +2,10 @@ import com.android.build.api.dsl.CommonExtension
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.withType
 
 /** Shared SDK levels — see docs/adr/0007-sdk-levels.md. */
 internal object QuireSdk {
@@ -17,13 +19,28 @@ internal object QuireSdk {
 internal val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+internal fun Project.lib(alias: String) = libs.findLibrary(alias).get()
+
+internal fun Project.configureAndroidCommon(extension: CommonExtension) {
+    extension.compileSdk = QuireSdk.COMPILE
+    extension.compileSdkMinor = QuireSdk.COMPILE_MINOR
+    extension.testOptions.unitTests.isIncludeAndroidResources = true
+    tasks.withType<Test>().configureEach { maxHeapSize = "2g" }
+    dependencies {
+        add("testImplementation", lib("junit4"))
+        add("testImplementation", lib("kotlinx-coroutines-test"))
+        add("testImplementation", lib("turbine"))
+        add("testImplementation", lib("robolectric"))
+    }
+}
+
 internal fun Project.configureAndroidCompose(extension: CommonExtension) {
     extension.buildFeatures.compose = true
     dependencies {
-        val bom = libs.findLibrary("androidx-compose-bom").get()
+        val bom = lib("androidx-compose-bom")
         add("implementation", platform(bom))
         add("testImplementation", platform(bom))
-        add("implementation", libs.findLibrary("androidx-compose-ui-tooling-preview").get())
-        add("debugImplementation", libs.findLibrary("androidx-compose-ui-tooling").get())
+        add("implementation", lib("androidx-compose-ui-tooling-preview"))
+        add("debugImplementation", lib("androidx-compose-ui-tooling"))
     }
 }

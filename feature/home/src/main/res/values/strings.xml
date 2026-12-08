@@ -1,0 +1,12 @@
+<resources>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_account">Account and settings</string>
+    <string name="home_open_tasks_label">OPEN TASKS</string>
+    <string name="home_done_label">DONE</string>
+    <string name="home_view_tasks">View tasks</string>
+    <string name="home_empty_title">A clear day</string>
+    <string name="home_empty_body">Nothing on your list. Capture something or enjoy the quiet.</string>
+    <string name="home_empty_action">Add a task</string>
+</resources>

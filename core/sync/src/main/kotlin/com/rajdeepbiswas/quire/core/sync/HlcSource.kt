@@ -1,0 +1,49 @@
+package com.rajdeepbiswas.quire.core.sync
+
+import android.content.Context
+import com.rajdeepbiswas.quire.core.common.Clock
+import com.rajdeepbiswas.quire.core.common.Ids
+import com.rajdeepbiswas.quire.core.database.dao.SyncMetaDao
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Stable per-install device id (not a hardware id; reset on reinstall). */
+interface DeviceIdProvider {
+    val value: String
+}
+
+@Singleton
+class PrefsDeviceId @Inject constructor(@ApplicationContext private val context: Context) : DeviceIdProvider {
+    override val value: String by lazy {
+        val prefs = context.getSharedPreferences("quire_device", Context.MODE_PRIVATE)
+        prefs.getString(KEY, null) ?: Ids.newId().replace("-", "").takeLast(12).also {
+            prefs.edit().putString(KEY, it).apply()
+        }
+    }
+
+    private companion object {
+        const val KEY = "device_id"
+    }
+}
+
+/** Lazily restores the HLC from the last persisted value so clocks never go backwards across restarts. */
+@Singleton
+class HlcSource @Inject constructor(
+    private val deviceId: DeviceIdProvider,
+    private val clock: Clock,
+    private val meta: SyncMetaDao,
+) {
+    private val mutex = Mutex()
+    private var generator: HlcGenerator? = null
+
+    suspend fun get(): HlcGenerator = mutex.withLock {
+        generator ?: HlcGenerator(
+            node = deviceId.value,
+            wallClock = clock::nowMillis,
+            initial = meta.get()?.lastHlc?.let(Hlc::parse),
+        ).also { generator = it }
+    }
+}

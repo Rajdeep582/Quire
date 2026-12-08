@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Phase | 4 — Architecture and Technical Design |
-| Status | Gate: awaiting owner approval of architecture |
-| Done | Phases 0–3 approved (accent: Ink). Phase 4: `04-architecture.md`, `04-data-model.md`, `04-sync.md`, `04-security.md`, `04-reminders.md`, `04-ai.md`, `04-testing-strategy.md`; ADRs 0002/0003/0004/0006 accepted; new ADRs 0008 modules, 0009 secure storage, 0010 sync ordering |
-| In progress | — |
-| Next | Phase 5 — Foundation (scaffold all modules, auth, theme, nav shell, Room, Supabase schema + RLS, sync skeleton, channels) + spikes S1–S7 on owner's phone |
-| Needed from owner at Phase 5 | Supabase `quire-dev` project + keys in `local.properties`; emulator AVD (Pixel, API 36 Google Play). No physical phone — all device tests on emulator |
-| Blockers | None |
+| Phase | 5 — Foundation |
+| Status | Gate: owner runs the build on the emulator and approves |
+| Done | Phases 0–4 approved. Phase 5: full module scaffold (24 modules), convention plugins, Hilt DI graph, Room 3 DB (task, outbox, sync_meta; schema exported), DataStore prefs, theme + accent switching persisted, Nav3 shell with 5 tabs (separate back stacks) + Settings, Supabase auth (email sign-up / sign-in / sign-out with unsynced-change guard, encrypted session store via Tink), sync engine (HLC, outbox, push/pull, field-level LWW, WorkManager periodic + debounced), backend migration (14 tables, RLS, sync RPCs), notification channels, QLog, feature flags, Baseline Profile module, CI workflow |
+| Tests | Backend SQL: 21/21. Sync convergence (2 devices, 25 random seeds, offline): 4/4. HLC 3/3, Ids 2/2, relative time 1/1. Design-system screenshots 14 (Phase 3). `:app:assembleDebug` green |
+| Deferred | Spikes S1 (alarm ring), S3 (editor), S4 (Argon2), S5 (biometric), S6 (calendar), S7 (RRULE) → run inside their Phase 6 slices on the emulator. detekt + Spotless/ktlint → added at start of 6.1 |
+| Next | Phase 6.1 — Tasks core |
+| Blockers | Owner: apply SQL migration, add Project URL, run on emulator |

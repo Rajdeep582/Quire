@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quire mark: a gathered set of pages (a quire) drawn as three stacked page edges. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M38,36 L66,36 Q70,36 70,40 L70,72 L42,72 Q38,72 38,68 Z"
+        android:fillColor="@color/quire_paper" />
+    <path android:pathData="M44,46 L62,46 M44,53 L62,53 M44,60 L56,60"
+        android:strokeColor="@color/quire_ink" android:strokeWidth="2.2" android:strokeLineCap="round" />
+    <path android:pathData="M73,42 L73,75 Q73,76 72,76 L45,76"
+        android:strokeColor="@color/quire_paper" android:strokeWidth="2.2" android:strokeLineCap="round"
+        android:fillColor="#00000000" android:strokeAlpha="0.55" />
+</vector>

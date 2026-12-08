@@ -1,0 +1,5 @@
+<resources>
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_empty_title">Your calendar</string>
+    <string name="calendar_empty_body">Month, week and day views with your events and dated tasks will live here.</string>
+</resources>

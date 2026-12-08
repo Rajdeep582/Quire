@@ -1,0 +1,15 @@
+<resources>
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_add_placeholder">Add a task</string>
+    <string name="tasks_open">Open</string>
+    <string name="tasks_completed">Completed</string>
+    <string name="tasks_empty_title">Nothing to do</string>
+    <string name="tasks_empty_body">Add your first task above. It syncs to the cloud automatically.</string>
+    <string name="tasks_edit_title">Edit task</string>
+    <string name="tasks_field_title">Title</string>
+    <string name="tasks_save">Save</string>
+    <string name="tasks_delete">Delete</string>
+    <string name="tasks_deleted">Task deleted</string>
+    <string name="tasks_completed_snack">Task completed</string>
+    <string name="tasks_undo">Undo</string>
+</resources>

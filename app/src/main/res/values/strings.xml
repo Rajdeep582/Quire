@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Quire</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_notes">Notes</string>
+    <string name="nav_diary">Diary</string>
+</resources>

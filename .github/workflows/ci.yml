@@ -1,0 +1,48 @@
+# CI (docs/04-testing-strategy.md §4). Runs only once the owner pushes the repo to GitHub.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Placeholder backend config (CI never talks to Supabase)
+        run: printf 'SUPABASE_URL=\nSUPABASE_ANON_KEY=\n' > local.properties
+      - name: Build + unit tests + screenshot verify + lint
+        run: ./gradlew assembleDebug testDebugUnitTest :core:common:test :core:designsystem:verifyRoborazziDebug lintDebug --continue
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync RPC + RLS tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          cd backend/supabase
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f tests/local_stub.sql -f migrations/20261208000001_init.sql -f tests/sync_test.sql

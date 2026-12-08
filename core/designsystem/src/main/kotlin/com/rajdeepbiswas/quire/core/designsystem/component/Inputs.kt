@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +57,8 @@ fun QuireTextField(
     singleLine: Boolean = true,
     leadingIcon: QuireIcon? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    password: Boolean = false,
+    onImeAction: (() -> Unit)? = null,
 ) {
     val c = QuireTheme.colors
     val t = QuireTheme.typography
@@ -80,6 +85,8 @@ fun QuireTextField(
             cursorBrush = SolidColor(c.accent),
             interactionSource = interaction,
             keyboardOptions = keyboardOptions,
+            keyboardActions = if (onImeAction != null) KeyboardActions(onAny = { onImeAction() }) else KeyboardActions.Default,
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { if (isError) error(errorText!!) },

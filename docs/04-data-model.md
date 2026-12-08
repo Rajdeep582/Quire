@@ -105,7 +105,8 @@ create policy task_owner on public.task
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 ```
-- Clients never write tables directly: `insert/update/delete` revoked from `authenticated`; writes only via `sync_push()` RPC (`security invoker`, so RLS still applies). Reads via `sync_pull()`.
+- Clients never write tables directly: no insert/update/delete grants or RLS write policies exist for `authenticated` (direct writes fail). Writes only via `sync_push()`, reads via `sync_pull()` (or select under RLS).
+- Both RPCs are `security definer` with `search_path = ''` and derive the user **only** from `auth.uid()`; `sync_push` rejects any row owned by another user. (Phase 5 change from the earlier `security invoker` note: invoker functions cannot write when table DML is revoked.)
 - pgTAP tests: user B cannot select/push into user A rows; anonymous role sees nothing.
 
 ## 5. Migrations

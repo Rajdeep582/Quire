@@ -1,0 +1,5 @@
+<resources>
+    <string name="notes_title">Notes</string>
+    <string name="notes_empty_title">Start a page</string>
+    <string name="notes_empty_body">Structured notes linked to your tasks and events will live here.</string>
+</resources>

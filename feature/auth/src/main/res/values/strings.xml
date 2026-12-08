@@ -1,0 +1,21 @@
+<resources>
+    <string name="auth_title_sign_in">Welcome back</string>
+    <string name="auth_title_sign_up">Create your account</string>
+    <string name="auth_subtitle">Your tasks, calendar, notes and diary — kept safe in the cloud.</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_password_hint">At least 8 characters</string>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_sign_up">Create account</string>
+    <string name="auth_switch_to_sign_up">New here? Create an account</string>
+    <string name="auth_switch_to_sign_in">Already have an account? Sign in</string>
+    <string name="auth_error_invalid_email">Enter a valid email</string>
+    <string name="auth_error_short_password">Use at least 8 characters</string>
+    <string name="auth_error_invalid_credentials">Email or password is incorrect</string>
+    <string name="auth_error_weak_password">Choose a stronger password</string>
+    <string name="auth_error_email_in_use">An account with this email already exists</string>
+    <string name="auth_error_network">Can\'t reach the server. Check your connection.</string>
+    <string name="auth_error_not_configured">Backend not configured. Add SUPABASE_URL to local.properties and rebuild.</string>
+    <string name="auth_error_unknown">Something went wrong. Try again.</string>
+    <string name="auth_confirm_email">Check your inbox to confirm your email, then sign in.</string>
+</resources>

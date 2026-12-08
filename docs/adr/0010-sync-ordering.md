@@ -15,3 +15,6 @@ Option 3. Single-user workload makes lock contention negligible; ordering is pro
 
 ## Consequences
 Every server write must go through `sync_push()` or another function taking the same lock (account deletion, admin fixes). Enforced by revoking direct DML from `authenticated`.
+
+## Implementation note (Phase 5)
+`sync_push` / `sync_pull` are `security definer`, pin `search_path`, use only `auth.uid()`, and refuse rows owned by another user. Verified by `backend/supabase/tests/sync_test.sql` (21 checks).
