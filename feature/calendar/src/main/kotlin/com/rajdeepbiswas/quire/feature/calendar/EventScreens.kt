@@ -39,6 +39,7 @@ import com.rajdeepbiswas.quire.core.designsystem.component.ButtonVariant
 import com.rajdeepbiswas.quire.core.designsystem.component.EmptyState
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireBottomSheet
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireButton
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireDialog
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireDivider
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireIconButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireSwitch
@@ -77,6 +78,7 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     var askDelete by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val event = state.event
     Column(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
         QuireTopBar(
@@ -86,7 +88,7 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
                 if (event != null) {
                     QuireIconButton(QuireIcons.Edit, "Edit", { navigator.navigate(EventEditorKey(id = event.id, occurrence = viewModel.occurrence)) })
                     QuireIconButton(QuireIcons.Delete, "Delete", {
-                        if (event.recurrence != null && viewModel.occurrence != null) askDelete = true else { viewModel.delete(EditScope.All); navigator.back() }
+                        if (event.recurrence != null && viewModel.occurrence != null) askDelete = true else confirmDelete = true
                     })
                 }
             },
@@ -111,7 +113,7 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
                 Spacer(Modifier.height(16.dp))
                 QuireDivider()
                 if (event.recurrence != null) SettingRow("Repeats", icon = QuireIcons.Repeat, subtitle = repeatLabel(event.recurrence))
-                (occ?.location ?: event.location)?.let { SettingRow("Location", icon = QuireIcons.Location, subtitle = it) }
+                (occ?.location ?: event.location)?.takeIf { it.isNotBlank() }?.let { SettingRow("Location", icon = QuireIcons.Location, subtitle = it) }
                 SettingRow(
                     "Reminders", icon = QuireIcons.Bell,
                     subtitle = state.reminders.mapNotNull { it.offsetMin }.sorted().joinToString { Format.offset(it) }.ifEmpty { "None" } +
@@ -130,6 +132,14 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
     }
     if (askDelete) {
         EditScopeSheet("Delete recurring event", { scope -> askDelete = false; viewModel.delete(scope); navigator.back() }, { askDelete = false })
+    }
+    if (confirmDelete) {
+        QuireDialog(
+            if (event?.recurrence != null) "Delete all occurrences?" else "Delete event?",
+            "It will be removed from all your devices.", "Delete",
+            onConfirm = { confirmDelete = false; viewModel.delete(EditScope.All); navigator.back() },
+            onDismiss = { confirmDelete = false }, destructive = true,
+        )
     }
 }
 

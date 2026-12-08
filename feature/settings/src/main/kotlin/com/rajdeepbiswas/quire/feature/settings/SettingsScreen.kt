@@ -98,19 +98,19 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             QuireDivider(Modifier.padding(top = 16.dp))
             SectionHeader("Defaults")
             SettingRow("Default reminders", icon = QuireIcons.Bell, subtitle = s.defaultReminderOffsets.sorted().joinToString { Format.offset(it) }.ifEmpty { "None" }, onClick = { sheet = "reminders" })
-            SettingRow(
-                "Deliver reminders as", icon = QuireIcons.BellRing, subtitle = if (s.defaultDeliveryMode == DeliveryMode.Alarm) "Alarm (full-screen)" else "Notification",
-                trailing = {
-                    QuireSegmentedControl(listOf("Notif.", "Alarm"), if (s.defaultDeliveryMode == DeliveryMode.Alarm) 1 else 0, { i ->
-                        viewModel.updateSynced { it.copy(defaultDeliveryMode = if (i == 1) DeliveryMode.Alarm else DeliveryMode.Notification) }
-                    })
-                },
+            SettingRow("Deliver reminders as", icon = QuireIcons.BellRing, subtitle = if (s.defaultDeliveryMode == DeliveryMode.Alarm) "Alarm — rings full-screen" else "Notification")
+            QuireSegmentedControl(
+                listOf("Notification", "Alarm"), if (s.defaultDeliveryMode == DeliveryMode.Alarm) 1 else 0,
+                { i -> viewModel.updateSynced { it.copy(defaultDeliveryMode = if (i == 1) DeliveryMode.Alarm else DeliveryMode.Notification) } },
+                Modifier.fillMaxWidth().padding(start = 56.dp, end = QuireTheme.spacing.screen, bottom = 8.dp),
             )
-            SettingRow("Week starts on", icon = QuireIcons.CalendarDays, trailing = {
-                QuireSegmentedControl(listOf("Mon", "Sat", "Sun"), listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY).indexOf(s.weekStart).coerceAtLeast(0), { i ->
-                    viewModel.updateSynced { it.copy(weekStart = listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)[i]) }
-                })
-            })
+            val weekDays = listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+            SettingRow("Week starts on", icon = QuireIcons.CalendarDays)
+            QuireSegmentedControl(
+                listOf("Monday", "Saturday", "Sunday"), weekDays.indexOf(s.weekStart).coerceAtLeast(0),
+                { i -> viewModel.updateSynced { it.copy(weekStart = weekDays[i]) } },
+                Modifier.fillMaxWidth().padding(start = 56.dp, end = QuireTheme.spacing.screen, bottom = 8.dp),
+            )
 
             QuireDivider(Modifier.padding(top = 8.dp))
             SectionHeader("Notifications")

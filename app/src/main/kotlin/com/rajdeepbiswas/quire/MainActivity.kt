@@ -46,12 +46,13 @@ class MainActivity : FragmentActivity() {
             val prefs by viewModel.preferences.collectAsStateWithLifecycle()
             val auth by viewModel.auth.collectAsStateWithLifecycle()
             val p = prefs ?: return@setContent
-            var welcomed by rememberSaveable { mutableStateOf(false) }
+            val uiPrefs = getSharedPreferences("quire_ui", MODE_PRIVATE)
+            var welcomed by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("welcomed", false)) }
             QuireTheme(mode = p.theme.toThemeMode(), accent = p.accent.toAccent()) {
                 Box(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
                     when (auth) {
                         AuthState.Initializing -> Unit
-                        AuthState.SignedOut -> if (!p.onboarded && !welcomed) WelcomeRoute { welcomed = true } else SignInRoute()
+                        AuthState.SignedOut -> if (!p.onboarded && !welcomed) WelcomeRoute { uiPrefs.edit().putBoolean("welcomed", true).apply(); welcomed = true } else SignInRoute()
                         is AuthState.SignedIn -> if (!p.onboarded) SetupRoute() else AppShell(entryInstallers, viewModel.launch)
                     }
                 }

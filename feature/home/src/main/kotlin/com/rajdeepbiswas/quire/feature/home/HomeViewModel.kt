@@ -55,7 +55,7 @@ class HomeViewModel @Inject constructor(
     private val tasks: TaskRepository,
     events: EventRepository,
     private val prefs: PreferencesRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     sync: SyncRepository,
     private val ai: AiRepository,
     private val clock: Clock,
@@ -63,6 +63,7 @@ class HomeViewModel @Inject constructor(
     /** Ticks every minute so "in N min" and regrouping at midnight stay fresh. */
     private val ticker = flow { while (true) { emit(Instant.ofEpochMilli(clock.nowMillis()).atZone(clock.zone())); delay(60_000) } }
     private val aiText = MutableStateFlow<String?>(null)
+    private val settingsFlow get() = settings.settings
 
     private val day = ticker.map { it.toLocalDate() }.distinctUntilChanged()
     private val occurrences = day.flatMapLatest { d -> events.observeOccurrences(d, d.plusDays(7)) }
@@ -94,9 +95,11 @@ class HomeViewModel @Inject constructor(
     init {
         // Optional AI wording of the brief (off by default; docs/04-ai.md). Falls back silently.
         viewModelScope.launch {
-            state.map { it.brief to it.loading }.distinctUntilChanged().collect { (brief, loading) ->
-                if (!loading && brief != null && aiText.value == null) aiText.value = ai.rewordBrief(brief)
-            }
+            combine(state.map { it.brief to it.loading }, settingsFlow.map { it.aiBrief }) { b, on -> Triple(b.first, b.second, on) }
+                .distinctUntilChanged()
+                .collect { (brief, loading, on) ->
+                    if (!loading && brief != null && on) aiText.value = ai.rewordBrief(brief)
+                }
         }
     }
 

@@ -42,7 +42,7 @@ import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.designsystem.theme.rememberQuireHaptics
 
 /** P1 highest … P4 none. Shape (bar count) + label carry meaning, not colour alone. */
-enum class Priority(val label: String, val bars: Int) { P1("P1", 3), P2("P2", 2), P3("P3", 1), None("P4", 0) }
+enum class Priority(val label: String, val bars: Int) { P1("P1", 3), P2("P2", 2), P3("P3", 1), None("None", 0) }
 
 fun QuireColors.priorityColor(p: Priority): Color = when (p) {
     Priority.P1 -> priority1

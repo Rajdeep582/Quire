@@ -17,6 +17,15 @@ class SearchRepository @Inject constructor(
     private val events: EventDao,
     private val notes: NoteDao,
 ) {
+    /** Open tasks (soonest first) and upcoming events — suggestions when nothing is typed yet. */
+    suspend fun suggestions(limit: Int = 12): List<SearchResult> {
+        val fmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        val t = tasks.allTasks().filter { it.completedAt == null }.sortedWith(compareBy(nullsLast()) { it.dueDate })
+            .map { SearchResult(SearchResult.Kind.Task, it.id, it.title, it.dueDate?.toDate()?.format(fmt)) }
+        val e = events.all().map { it.toModel() }.map { SearchResult(SearchResult.Kind.Event, it.id, it.title, (it.startDate ?: it.start?.toLocalDate())?.format(fmt)) }
+        return (t + e).take(limit)
+    }
+
     suspend fun search(query: String): List<SearchResult> {
         val q = query.trim().replace("%", "").replace("_", "")
         if (q.length < 2) return emptyList()

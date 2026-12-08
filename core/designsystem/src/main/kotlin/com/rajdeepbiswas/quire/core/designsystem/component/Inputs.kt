@@ -84,7 +84,12 @@ fun QuireTextField(
             textStyle = t.bodyLarge.copy(color = if (enabled) c.textPrimary else c.textDisabled),
             cursorBrush = SolidColor(c.accent),
             interactionSource = interaction,
-            keyboardOptions = keyboardOptions,
+            // A field with an action must expose one, or hardware/soft Enter does nothing.
+            keyboardOptions = if (onImeAction != null && keyboardOptions.imeAction == androidx.compose.ui.text.input.ImeAction.Default && singleLine) {
+                keyboardOptions.copy(imeAction = androidx.compose.ui.text.input.ImeAction.Done)
+            } else {
+                keyboardOptions
+            },
             keyboardActions = if (onImeAction != null) KeyboardActions(onAny = { onImeAction() }) else KeyboardActions.Default,
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier

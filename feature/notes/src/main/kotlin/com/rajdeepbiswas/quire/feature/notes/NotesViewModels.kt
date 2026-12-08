@@ -97,7 +97,7 @@ class NoteEditorViewModel @AssistedInject constructor(
     fun delete() = viewModelScope.launch { saveJob?.cancel(); notes.delete(id) }
 
     fun searchMentions(q: String) = viewModelScope.launch {
-        val r = search.search(q.ifBlank { "  " }).filter { it.kind == SearchResult.Kind.Task || it.kind == SearchResult.Kind.Event }
+        val r = (if (q.trim().length < 2) search.suggestions() else search.search(q)).filter { it.kind == SearchResult.Kind.Task || it.kind == SearchResult.Kind.Event }
         _state.update { it.copy(mentionResults = r.take(20)) }
     }
 

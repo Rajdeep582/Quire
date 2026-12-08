@@ -39,7 +39,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val HOUR = 56.dp
-private val GUTTER = 48.dp
+private val GUTTER = 52.dp
 
 private data class Placed(val occ: EventOccurrence, val startMin: Int, val endMin: Int, var lane: Int = 0, var lanes: Int = 1)
 
@@ -115,7 +115,7 @@ fun TimeGrid(
             Column(Modifier.width(GUTTER)) {
                 (0 until 24).forEach { h ->
                     Box(Modifier.height(HOUR)) {
-                        if (h > 0) Text(Format.time(LocalTime.of(h, 0)), style = t.labelSmall, color = c.textTertiary, modifier = Modifier.offset(y = (-7).dp).padding(start = 4.dp))
+                        if (h > 0) Text(hourLabel(h), style = t.labelSmall, color = c.textTertiary, maxLines = 1, softWrap = false, modifier = Modifier.offset(y = (-7).dp).padding(start = 6.dp))
                     }
                 }
             }
@@ -176,3 +176,9 @@ internal fun Chip(text: String, color: androidx.compose.ui.graphics.Color, compa
     )
 }
 
+
+/** Compact gutter label: "9 AM" / "21:00" depending on the device clock format. */
+private fun hourLabel(h: Int): String {
+    val t = Format.time(LocalTime.of(h, 0))
+    return if (t.contains(':') && (t.contains("AM", true) || t.contains("PM", true))) t.replace(":00", "").replace('\u202F', ' ') else t
+}

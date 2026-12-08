@@ -77,7 +77,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 QuireTopBar(
-                    title = state.now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                    title = state.now.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                     subtitle = greeting + if (state.offline) " · Offline — changes saved on this phone" else "",
                     large = true,
                     actions = {

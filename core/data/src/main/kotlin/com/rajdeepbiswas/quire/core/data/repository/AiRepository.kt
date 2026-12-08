@@ -47,7 +47,12 @@ class AiRepository @Inject constructor(
                 endTime = s("end_time")?.let(LocalTime::parse),
                 rrule = s("rrule")?.let(RRule::parse),
                 reminderOffsetsMin = runCatching { out["reminders"]!!.jsonArray.mapNotNull { it.jsonPrimitive.intOrNull } }.getOrDefault(emptyList()),
-                priority = out["priority"]?.jsonPrimitive?.intOrNull?.let(TaskPriority::fromStored) ?: TaskPriority.None,
+                // Models tend to invent a priority; keep it only when the user signalled one.
+                priority = if (Regex("(?i)(!|urgent|important|asap|\\bp[1-3]\\b)").containsMatchIn(text)) {
+                    out["priority"]?.jsonPrimitive?.intOrNull?.let(TaskPriority::fromStored) ?: TaskPriority.None
+                } else {
+                    TaskPriority.None
+                },
                 list = s("list"),
                 confidence = 0.9,
             )

@@ -74,3 +74,26 @@ Use the **QA build** (release code, R8) for the main pass and the **debug build*
 | Successive offline diary edits would self-conflict (same base revision twice) | Outbox coalesces pending diary ops into one with the first base revision |
 | Ringing could not start foreground on some API levels | `systemExempted` → `mediaPlayback` fallback → heads-up notification |
 | AI capture saved without review | AI output is now a preview; a second tap saves |
+
+## 5. Emulator run (2026-12-08, Pixel "Medium Phone", API 37, QA build, live Supabase project)
+Driven over adb from the owner's PC (taps, typing, UI dumps, screenshots).
+
+| Flow | Result |
+|---|---|
+| Welcome → sign up → defaults → notification permission → Home | ✅ |
+| Quick capture: "Pay rent every 5th 10am remind 1 day before" → monthly task, 10:00, reminder | ✅ |
+| Quick capture: "Team call Thursday 4-5pm remind me 30 min before" → event, auto type Event | ✅ |
+| Notification reminder fired on time with Done / Snooze 15 / Snooze 1 h | ✅ |
+| Standalone alarm: `setAlarmClock`, full-screen ring over lock screen, alarm stream audio, FGS `systemExempted` | ✅ |
+| Snooze → rang again after 10 min; Dismiss stops service | ✅ |
+| Notes: title, "/" → checklist, Enter continues list, double Enter exits, "@" mention → task; backlink on task | ✅ |
+| Task detail: repeat Daily, priority, subtasks (soft-keyboard Done), linked notes | ✅ |
+| Diary: setup (Argon2id ~1 s), recovery key, write with font + mood, reader, lock, wrong passphrase rejected, unlock; screenshots blocked (FLAG_SECURE); auto-lock after 1 min | ✅ |
+| Calendar month/week; edit series to weekly; edit "This event" override | ✅ |
+| AI capture: low-confidence phrase → Gemini preview chips → saved as event | ✅ |
+| Sync: all tables reached Supabase; diary stored only as ciphertext | ✅ |
+| Export Markdown via system picker | ✅ |
+| Sign out → OS alarms cancelled, local data wiped; sign in → data restored from cloud | ✅ |
+| Delete account → auth user + rows removed, back to sign-in | ✅ |
+
+Fixed during the run: settings rows squashed by inline segmented controls; week-view hour labels wrapping; Home date title truncated; priority "P4" shown instead of "None"; status-bar icons invisible on the alarm screen; Enter/Done on fields without an explicit IME action; quick-capture focus race; welcome slides shown again after reopening; AI brief not refreshing when enabled; AI inventing a priority; empty "Location" row on event overrides; mention picker empty until typing; event delete without confirmation.

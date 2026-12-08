@@ -101,7 +101,7 @@ class EventRepository @Inject constructor(
                 val existing = dao.findOverride(id, occurrenceKey)
                 val ov = EventOverrideEntity(
                     id = existing?.id ?: Ids.newId(now), eventId = id, originalStart = occurrenceKey, cancelled = false,
-                    title = draft.title.trim(), description = draft.description, location = draft.location, allDay = draft.allDay,
+                    title = draft.title.trim(), description = draft.description?.ifBlank { null }, location = draft.location?.ifBlank { null }, allDay = draft.allDay,
                     startUtc = draft.start?.toInstant()?.toEpochMilli(), endUtc = draft.end?.toInstant()?.toEpochMilli(),
                     startDate = draft.startDate?.toStored(), endDate = draft.endDateExclusive?.toStored(),
                     createdAt = existing?.createdAt ?: now, updatedAt = now,

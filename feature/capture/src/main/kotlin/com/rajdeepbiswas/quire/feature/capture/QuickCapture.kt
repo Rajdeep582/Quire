@@ -144,7 +144,11 @@ class CaptureViewModel @Inject constructor(private val capture: CaptureRepositor
 fun QuickCaptureSheet(initialText: String, kind: CaptureKind, onClose: () -> Unit, viewModel: CaptureViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(initialText, kind) { viewModel.start(initialText, kind); runCatching { focus.requestFocus() } }
+    LaunchedEffect(initialText, kind) {
+        viewModel.start(initialText, kind)
+        // The sheet animates in; focus once its field is attached so typing never lands on the screen behind.
+        repeat(10) { kotlinx.coroutines.delay(60); if (runCatching { focus.requestFocus() }.isSuccess) return@LaunchedEffect }
+    }
     LaunchedEffect(state.done) { if (state.done) onClose() }
     QuireBottomSheet(onClose, Modifier.imePadding()) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
