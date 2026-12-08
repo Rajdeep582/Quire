@@ -1,8 +1,8 @@
 # ADR-0003: Diary encryption and local data at rest
 
-Status: **Proposed** · Roles: Security Engineer, Android Architect
+Status: **Accepted** (2026-12-08, Phase 4) · Roles: Security Engineer, Android Architect
 
-## Decision (proposed)
+## Decision
 | Layer | Choice |
 |---|---|
 | Content cipher | Random 256-bit **DEK**; AES-256-GCM via **Tink** AEAD; associated data = entry ID + revision |

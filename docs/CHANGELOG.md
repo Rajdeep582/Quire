@@ -11,3 +11,4 @@
   - Versions (`gradle/libs.versions.toml`): AGP 9.5.3, Kotlin 2.4.21, Gradle 9.9.3, Compose BOM 2026.12.00, core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, Robolectric 4.18.1, Roborazzi 1.81.0, JUnit 4.13.2.
   - compileSdk 37 minor 2 (Compose 1.13 requires ≥ 37.1), targetSdk 37, minSdk 30.
   - Bundled OFL fonts: Inter, Newsreader, EB Garamond, Caveat, Courier Prime (subset). Icons: Lucide (ISC), converted by `scripts/lucide2vd.py`.
+- 2026-12-08: Phase 3 approved (accent Ink). Phase 4 architecture docs + ADRs 0008–0010; ADRs 0002/0003/0004/0006 accepted.

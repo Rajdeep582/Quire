@@ -1,8 +1,8 @@
 # ADR-0006: AI provider
 
-Status: **Proposed** · Roles: AI Specialist, Security Engineer
+Status: **Accepted** (2026-12-08, Phase 4) · Roles: AI Specialist, Security Engineer
 
-## Decision (proposed)
+## Decision
 | Tier | Provider | Data allowed |
 |---|---|---|
 | 1 Deterministic | Own Kotlin NL date/recurrence parser | All (on device) |
