@@ -24,7 +24,7 @@ jobs:
       - name: Placeholder backend config (CI never talks to Supabase)
         run: printf 'SUPABASE_URL=\nSUPABASE_ANON_KEY=\n' > local.properties
       - name: Build + unit tests + screenshot verify + lint
-        run: ./gradlew assembleDebug testDebugUnitTest :core:common:test :core:designsystem:verifyRoborazziDebug lintDebug --continue
+        run: ./gradlew assembleDebug testDebugUnitTest :core:common:test :core:domain:test :core:designsystem:verifyRoborazziDebug lintDebug --continue
 
   backend:
     runs-on: ubuntu-latest
