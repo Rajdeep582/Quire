@@ -91,5 +91,6 @@ Android 14+ requires a declared FGS type. **Candidate: `systemExempted`** (docum
 | App force-stopped | documented platform limit: alarms cancelled until next launch; Reliability Check warns |
 | App update | `MY_PACKAGE_REPLACED` reconcile |
 | Notification actions with process dead | kill via `am kill`, tap action, verify DB + sync |
-| Two OEMs | owner's phone + one more if available |
+| Device | **Emulator on owner's PC** (Pixel profile, API 36 + API 37, Google Play image). No physical phone (owner decision 2026-12-08) |
+| OEM battery killers (Xiaomi, Samsung…) | **Not testable on emulator** → residual risk; mitigated by Reliability Check OEM guides |
 Unit coverage ≥ 80 % for resolver + reconcile (fake gateway + fake clock).
