@@ -57,6 +57,7 @@ import com.rajdeepbiswas.quire.core.ui.ReminderSheet
 import com.rajdeepbiswas.quire.core.ui.RepeatSheet
 import com.rajdeepbiswas.quire.core.ui.TimePickerSheet
 import com.rajdeepbiswas.quire.core.ui.relativeAgo
+import com.rajdeepbiswas.quire.core.ui.reminderSummary
 import com.rajdeepbiswas.quire.core.ui.repeatLabel
 import com.rajdeepbiswas.quire.core.ui.toUi
 
@@ -99,7 +100,7 @@ fun TaskDetailRoute(viewModel: TaskDetailViewModel) {
                     SettingRow("Time", icon = QuireIcons.Clock, subtitle = task.dueTime?.let(Format::time) ?: "Any time", onClick = { sheet = TaskSheet.Time })
                     SettingRow(
                         "Reminders", icon = QuireIcons.Bell,
-                        subtitle = Format.offsets(detail.reminders.mapNotNull { it.offsetMin }) + if (detail.reminders.isNotEmpty() && task.deliveryMode?.name == "Alarm") " · Alarm" else "",
+                        subtitle = reminderSummary(detail.reminders.mapNotNull { it.offsetMin }, task.deliveryMode),
                         onClick = { sheet = TaskSheet.Reminders },
                     )
                     SettingRow("Repeat", icon = QuireIcons.Repeat, subtitle = repeatLabel(task.recurrence), onClick = { sheet = TaskSheet.Repeat })

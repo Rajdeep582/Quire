@@ -97,3 +97,17 @@ Driven over adb from the owner's PC (taps, typing, UI dumps, screenshots).
 | Delete account → auth user + rows removed, back to sign-in | ✅ |
 
 Fixed during the run: settings rows squashed by inline segmented controls; week-view hour labels wrapping; Home date title truncated; priority "P4" shown instead of "None"; status-bar icons invisible on the alarm screen; Enter/Done on fields without an explicit IME action; quick-capture focus race; welcome slides shown again after reopening; AI brief not refreshing when enabled; AI inventing a priority; empty "Location" row on event overrides; mention picker empty until typing; event delete without confirmation.
+
+## 6. Emulator run 2 (2026-12-08 night, owner feedback build)
+
+| Flow | Result |
+|---|---|
+| Home + → Create (Task): "Pay rent tomorrow 6pm remind 15 min before" → date Tomorrow, 6 PM, 15 min, Both, subtask → saved | ✅ |
+| Same task visible in Home "Coming up", Tasks "Next 7 days", Calendar dot + day list | ✅ |
+| Calendar + → Create opens on the selected day, Task / Event / Note tabs | ✅ |
+| Delivery **Both**: two OS alarms per reminder; at due time full-screen alarm rang and a notification was posted; Dismiss stopped the ringing service | ✅ |
+| Sync: task, subtask, reminder reached Supabase with `delivery_mode = both` | ✅ |
+| Notes + → Create (Note): body lines as checklist, linked to "Pay rent" → editor opens with checklist + mention | ✅ |
+| Diary: 5 characters → Create disabled; "sunny1" (6) accepted → recovery key | ✅ |
+| New account on a device that had another account's rows → rows cleared before first sync | ✅ (fixed in this run) |
+| Keyboard no longer leaves a blank band above it on Create / editors | ✅ (fixed in this run) |

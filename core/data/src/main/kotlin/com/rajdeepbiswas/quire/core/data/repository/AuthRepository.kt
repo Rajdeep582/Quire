@@ -33,7 +33,10 @@ class AuthRepository @Inject constructor(
     private val scheduler: SyncScheduler,
     private val cleanups: dagger.Lazy<Set<@JvmSuppressWildcards SessionCleanup>>,
     @ApplicationScope private val scope: CoroutineScope,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : CurrentUser {
+    private val session = context.getSharedPreferences("quire_session", android.content.Context.MODE_PRIVATE)
+
     override fun id(): String? = (state.value as? AuthState.SignedIn)?.userId
 
     val state: StateFlow<AuthState> = auth.state.distinctUntilChanged()
@@ -51,6 +54,7 @@ class AuthRepository @Inject constructor(
             state.collect { s ->
                 when (s) {
                     is AuthState.SignedIn -> {
+                        ensureOwner(s.userId)
                         scheduler.startPeriodic()
                         scheduler.syncNow()
                     }
@@ -74,6 +78,29 @@ class AuthRepository @Inject constructor(
         scheduler.stopAll()
         auth.signOut()
         cleanups.get().forEach { runCatching { it.onSignOut() } }
+        wipeLocal()
+        session.edit().remove(OWNER).apply()
+        return SignOutResult.Done
+    }
+
+    /**
+     * The local database only ever holds one account's rows. If a different account signs in
+     * (or rows survived an interrupted sign-out), clear them before the first sync so nothing
+     * from the previous account is shown or pushed to the new one.
+     */
+    private suspend fun ensureOwner(userId: String) {
+        val owner = session.getString(OWNER, null)
+        if (owner == userId) return
+        val unsynced = runCatching { db.outboxDao().observeCount().first() }.getOrDefault(0)
+        if (owner != null || unsynced == 0) {
+            cleanups.get().forEach { runCatching { it.onSignOut() } }
+            scheduler.stopAll()
+            wipeLocal()
+        }
+        session.edit().putString(OWNER, userId).commit()
+    }
+
+    private suspend fun wipeLocal() {
         db.withWriteTransaction {
             db.outboxDao().deleteAll()
             db.taskDao().deleteAll()
@@ -85,7 +112,8 @@ class AuthRepository @Inject constructor(
                 clearSettingsSynced()
             }
         }
-        return SignOutResult.Done
     }
+
+    private companion object { const val OWNER = "owner" }
 
 }

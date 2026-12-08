@@ -18,6 +18,17 @@ import kotlinx.serialization.Serializable
     val occurrence: Long? = null,
 ) : NavKey
 
+/**
+ * Full "New …" screen with type tabs and every option (docs/03-screens.md §15, revised 2026-12-08).
+ * [type] = task | event | note; [epochDay]/[startMinute] prefill the schedule; [text] prefills the title.
+ */
+@Serializable data class CreateKey(
+    val type: String = "task",
+    val epochDay: Long? = null,
+    val startMinute: Int? = null,
+    val text: String = "",
+) : NavKey
+
 @Serializable data object NotesKey : NavKey
 @Serializable data class NoteEditorKey(val id: String) : NavKey
 @Serializable data object DiaryKey : NavKey

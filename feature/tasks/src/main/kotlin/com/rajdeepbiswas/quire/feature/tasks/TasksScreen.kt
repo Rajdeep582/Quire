@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rajdeepbiswas.quire.core.designsystem.component.EmptyState
+import com.rajdeepbiswas.quire.core.designsystem.component.QuickCaptureButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireBottomSheet
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireChip
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireIconButton
@@ -57,6 +58,7 @@ import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIconImage
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.domain.TaskGroup
 import com.rajdeepbiswas.quire.core.model.Task
+import com.rajdeepbiswas.quire.core.navigation.CreateKey
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
 import com.rajdeepbiswas.quire.core.navigation.TaskDetailKey
 import com.rajdeepbiswas.quire.core.ui.DatePickerSheet
@@ -90,6 +92,11 @@ fun TasksRoute(initialFilter: TaskFilter = TaskFilter.All, viewModel: TasksViewM
     }
     Box(Modifier.fillMaxSize()) {
         TasksScreen(state, viewModel)
+        val navigator = LocalNavigator.current
+        QuickCaptureButton(
+            { navigator.navigate(CreateKey("task", epochDay = if (state.filter == TaskFilter.Today) state.today.toEpochDay() else null)) },
+            Modifier.align(Alignment.BottomEnd).padding(20.dp),
+        )
         QuireSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }
 }

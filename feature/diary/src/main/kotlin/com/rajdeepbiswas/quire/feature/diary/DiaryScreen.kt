@@ -61,7 +61,6 @@ import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.model.DiaryEntry
 import com.rajdeepbiswas.quire.core.navigation.DiaryEntryKey
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
-import com.rajdeepbiswas.quire.core.security.DiaryCrypto
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -100,23 +99,12 @@ private fun SetupFlow(state: DiaryUiState, vm: DiaryViewModel) {
             QuireButton("Choose a passphrase", { step = 1 }, Modifier.fillMaxWidth())
         } else {
             Text("Choose a passphrase", style = QuireTheme.typography.headlineLarge, color = QuireTheme.colors.textPrimary)
-            Text("A few unrelated words work well, e.g. \"kettle-orbit-violet-42\".", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary)
-            QuireTextField(pass, { pass = it; vm.clearError() }, Modifier.fillMaxWidth(), label = "Passphrase", password = true)
-            val strength = DiaryCrypto.strength(pass.toCharArray())
-            StrengthMeter(strength)
-            QuireTextField(confirm, { confirm = it; vm.clearError() }, Modifier.fillMaxWidth(), label = "Confirm passphrase", password = true, errorText = state.error, onImeAction = { vm.setUp(pass, confirm) })
-            QuireButton("Create diary", { vm.setUp(pass, confirm) }, Modifier.fillMaxWidth(), enabled = strength >= 3 && confirm.isNotEmpty(), loading = state.busy)
+            Text("Anything you'll remember — a word or a short sentence, 6 to 25 characters.", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary)
+            QuireTextField(pass, { pass = it.take(PASS_RANGE.last); vm.clearError() }, Modifier.fillMaxWidth(), label = "Passphrase", password = true, supportingText = "${pass.length} / ${PASS_RANGE.last}")
+            QuireTextField(confirm, { confirm = it.take(PASS_RANGE.last); vm.clearError() }, Modifier.fillMaxWidth(), label = "Confirm passphrase", password = true, errorText = state.error, onImeAction = { vm.setUp(pass, confirm) })
+            QuireButton("Create diary", { vm.setUp(pass, confirm) }, Modifier.fillMaxWidth(), enabled = pass.length >= PASS_RANGE.first && confirm.isNotEmpty(), loading = state.busy)
             QuireButton("Back", { step = 0 }, Modifier.fillMaxWidth(), variant = ButtonVariant.Ghost)
         }
-    }
-}
-
-@Composable
-private fun StrengthMeter(score: Int) {
-    val c = QuireTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(4) { i -> Box(Modifier.weight(1f).height(4.dp).background(if (i < score) (if (score >= 3) c.success else c.warning) else c.surface3)) }
-        Text(listOf("Too short", "Weak", "Fair", "Good", "Strong")[score], style = QuireTheme.typography.labelSmall, color = c.textSecondary, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -262,9 +250,8 @@ private fun SecuritySheet(state: DiaryUiState, vm: DiaryViewModel, onDismiss: ()
         }
         if (changing) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuireTextField(pass, { pass = it }, Modifier.fillMaxWidth(), label = "New passphrase", password = true)
-                StrengthMeter(DiaryCrypto.strength(pass.toCharArray()))
-                QuireTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(), label = "Confirm", password = true, errorText = state.error)
+                QuireTextField(pass, { pass = it.take(PASS_RANGE.last) }, Modifier.fillMaxWidth(), label = "New passphrase (6–25 characters)", password = true)
+                QuireTextField(confirm, { confirm = it.take(PASS_RANGE.last) }, Modifier.fillMaxWidth(), label = "Confirm", password = true, errorText = state.error)
                 QuireButton("Change passphrase", { vm.changePassphrase(pass, confirm) { changing = false; pass = ""; confirm = "" } }, Modifier.fillMaxWidth(), loading = state.busy)
             }
         } else {

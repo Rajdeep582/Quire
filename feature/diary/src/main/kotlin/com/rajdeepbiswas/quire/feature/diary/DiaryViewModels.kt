@@ -11,7 +11,6 @@ import com.rajdeepbiswas.quire.core.model.DiaryEntry
 import com.rajdeepbiswas.quire.core.model.DiaryPayload
 import com.rajdeepbiswas.quire.core.model.UserPreferences
 import com.rajdeepbiswas.quire.core.navigation.DiaryEntryKey
-import com.rajdeepbiswas.quire.core.security.DiaryCrypto
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -29,6 +28,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import javax.crypto.Cipher
 import javax.inject.Inject
+
+/** Owner decision 2026-12-08: any passphrase of 6–25 characters; no complexity rules. */
+val PASS_RANGE = 6..25
 
 data class DiaryUiState(
     val lock: DiaryLockState? = null,
@@ -72,7 +74,7 @@ class DiaryViewModel @Inject constructor(
     fun setUp(pass: String, confirm: String) {
         when {
             pass != confirm -> { ui.update { it.copy(error = "Passphrases don't match") }; return }
-            DiaryCrypto.strength(pass.toCharArray()) < 3 -> { ui.update { it.copy(error = "Make it longer or mix words, numbers and symbols") }; return }
+            pass.length !in PASS_RANGE -> { ui.update { it.copy(error = "Use 6 to 25 characters") }; return }
         }
         busy {
             if (diary.refreshKeyring()) {
@@ -109,7 +111,7 @@ class DiaryViewModel @Inject constructor(
 
     fun changePassphrase(pass: String, confirm: String, onDone: () -> Unit) {
         if (pass != confirm) { ui.update { it.copy(error = "Passphrases don't match") }; return }
-        if (DiaryCrypto.strength(pass.toCharArray()) < 3) { ui.update { it.copy(error = "Make it longer or mix words, numbers and symbols") }; return }
+        if (pass.length !in PASS_RANGE) { ui.update { it.copy(error = "Use 6 to 25 characters") }; return }
         busy { diary.changePassphrase(pass.toCharArray()); onDone() }
     }
 

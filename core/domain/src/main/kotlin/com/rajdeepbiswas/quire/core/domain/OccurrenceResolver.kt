@@ -87,7 +87,15 @@ object OccurrenceResolver {
                 title = a.label.ifBlank { "Alarm" }, body = next.format(timeFmt),
             )
         }
-        return out.sortedBy { it.fireAt }.take(MAX_SCHEDULED)
+        // "Both" = ring and notify: two independent fires at the same instant.
+        val expanded = out.flatMap { f ->
+            if (f.mode == DeliveryMode.Both) {
+                listOf(f.copy(key = f.key + "#a", mode = DeliveryMode.Alarm), f.copy(key = f.key + "#n", mode = DeliveryMode.Notification))
+            } else {
+                listOf(f)
+            }
+        }
+        return expanded.sortedBy { it.fireAt }.take(MAX_SCHEDULED)
     }
 
     /** Next ring strictly after [after], honouring repeat days and skip-next. One-shot when no days. */

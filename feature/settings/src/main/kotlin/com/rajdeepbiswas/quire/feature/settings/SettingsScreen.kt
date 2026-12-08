@@ -60,6 +60,7 @@ import com.rajdeepbiswas.quire.core.navigation.ReliabilityKey
 import com.rajdeepbiswas.quire.core.navigation.TopLevel
 import com.rajdeepbiswas.quire.core.notifications.ReliabilityChecker
 import com.rajdeepbiswas.quire.core.ui.Format
+import com.rajdeepbiswas.quire.core.ui.DeliveryPicker
 import com.rajdeepbiswas.quire.core.ui.ReminderSheet
 import com.rajdeepbiswas.quire.core.ui.TimePickerSheet
 import com.rajdeepbiswas.quire.core.ui.relativeAgo
@@ -98,10 +99,9 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             QuireDivider(Modifier.padding(top = 16.dp))
             SectionHeader("Defaults")
             SettingRow("Default reminders", icon = QuireIcons.Bell, subtitle = s.defaultReminderOffsets.sorted().joinToString { Format.offset(it) }.ifEmpty { "None" }, onClick = { sheet = "reminders" })
-            SettingRow("Deliver reminders as", icon = QuireIcons.BellRing, subtitle = if (s.defaultDeliveryMode == DeliveryMode.Alarm) "Alarm — rings full-screen" else "Notification")
-            QuireSegmentedControl(
-                listOf("Notification", "Alarm"), if (s.defaultDeliveryMode == DeliveryMode.Alarm) 1 else 0,
-                { i -> viewModel.updateSynced { it.copy(defaultDeliveryMode = if (i == 1) DeliveryMode.Alarm else DeliveryMode.Notification) } },
+            SettingRow("Deliver reminders as", icon = QuireIcons.BellRing)
+            DeliveryPicker(
+                s.defaultDeliveryMode, { m -> viewModel.updateSynced { it.copy(defaultDeliveryMode = m) } },
                 Modifier.fillMaxWidth().padding(start = 56.dp, end = QuireTheme.spacing.screen, bottom = 8.dp),
             )
             val weekDays = listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)

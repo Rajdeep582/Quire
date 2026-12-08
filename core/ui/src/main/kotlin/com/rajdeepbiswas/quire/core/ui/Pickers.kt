@@ -119,7 +119,7 @@ fun ReminderSheet(
     val chosen = remember { mutableStateListOf<Int>().apply { addAll(selected) } }
     var custom by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var alarm by remember { mutableStateOf(mode == DeliveryMode.Alarm) }
+    var delivery by remember { mutableStateOf(mode ?: DeliveryMode.Notification) }
     fun toggle(m: Int) {
         error = null
         when {
@@ -144,14 +144,8 @@ fun ReminderSheet(
             QuireButton("Add", { custom.toIntOrNull()?.let { m -> if (m in chosen) error = "Already added" else toggle(m) }; custom = "" }, variant = ButtonVariant.Secondary)
         }
         Text("Deliver as", style = QuireTheme.typography.labelMedium, color = QuireTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
-        QuireSegmentedControl(listOf("Notification", "Alarm"), if (alarm) 1 else 0, { alarm = it == 1 }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        if (alarm) {
-            Text(
-                "Rings full-screen like an alarm clock, even on silent.", style = QuireTheme.typography.bodySmall,
-                color = QuireTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = 20.dp),
-            )
-        }
-        SheetActions({ onDone(emptyList(), null) }, "Clear") { onDone(chosen.sorted(), if (alarm) DeliveryMode.Alarm else DeliveryMode.Notification) }
+        DeliveryPicker(delivery, { delivery = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        SheetActions({ onDone(emptyList(), null) }, "Clear") { onDone(chosen.sorted(), delivery) }
     }
 }
 
@@ -206,3 +200,31 @@ fun RepeatSheet(rule: String?, start: LocalDate, onPick: (String?) -> Unit, onDi
 
 /** Short label for a stored RRULE. */
 fun repeatLabel(rule: String?): String = rule?.let(RRule::parse)?.let(Recurrence::describe) ?: "Never"
+
+private val DELIVERY = listOf(DeliveryMode.Notification, DeliveryMode.Alarm, DeliveryMode.Both)
+
+/** Notification / Alarm / Both, with a one-line explanation of the choice. */
+@Composable
+fun DeliveryPicker(value: DeliveryMode, onChange: (DeliveryMode) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        QuireSegmentedControl(listOf("Notification", "Alarm", "Both"), DELIVERY.indexOf(value).coerceAtLeast(0), { onChange(DELIVERY[it]) })
+        Text(deliveryHint(value), style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.textTertiary)
+    }
+}
+
+fun deliveryHint(mode: DeliveryMode): String = when (mode) {
+    DeliveryMode.Notification -> "A notification with Done and Snooze."
+    DeliveryMode.Alarm -> "Rings full-screen like an alarm clock, even on silent."
+    DeliveryMode.Both -> "Rings like an alarm and leaves a notification."
+}
+
+/** "10 min before · Alarm" style summary for reminder rows. */
+fun reminderSummary(offsets: List<Int>, mode: DeliveryMode?): String {
+    if (offsets.isEmpty()) return "None"
+    val m = when (mode) {
+        DeliveryMode.Alarm -> " · Alarm"
+        DeliveryMode.Both -> " · Alarm + notification"
+        else -> ""
+    }
+    return offsets.sorted().joinToString { Format.offset(it) } + m
+}

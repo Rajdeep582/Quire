@@ -121,6 +121,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
             } else {
                 agenda(state, navigator, viewModel)
             }
+            allTasksLink(navigator, state.grouped?.let { it.overdue.size + it.today.size + it.upcoming.size + it.later.size + it.unscheduled.size } ?: 0)
             val unscheduled = state.grouped?.unscheduled?.size ?: 0
             if (unscheduled > 0) {
                 item {
@@ -212,10 +213,12 @@ private fun LazyListScope.agenda(state: HomeUiState, navigator: Navigator, vm: H
     if (g.today.isEmpty() && state.todayEvents.isEmpty()) {
         item { Text("Nothing else today.", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = QuireTheme.spacing.screen, vertical = 4.dp)) }
     }
-    // Upcoming: next 7 days grouped by day, 3 items per day then "+N more".
-    val byDay = (g.upcoming.map { it.dueDate!! to (it as Any) } + state.upcomingEvents.map { it.date to (it as Any) }).groupBy({ it.first }, { it.second }).toSortedMap()
+    // Coming up: only what's due soon (tomorrow and the day after); everything else lives in Tasks / Calendar.
+    val horizon = state.today.plusDays(2)
+    val byDay = (g.upcoming.filter { it.dueDate!! <= horizon }.map { it.dueDate!! to (it as Any) } +
+        state.upcomingEvents.filter { it.date <= horizon }.map { it.date to (it as Any) }).groupBy({ it.first }, { it.second }).toSortedMap()
     if (byDay.isNotEmpty()) {
-        item(key = "up-h") { SectionHeader("Upcoming") }
+        item(key = "up-h") { SectionHeader("Coming up") }
         byDay.forEach { (day, list) ->
             item(key = "up-$day") {
                 Column(Modifier.padding(bottom = 6.dp)) {
@@ -235,6 +238,18 @@ private fun LazyListScope.agenda(state: HomeUiState, navigator: Navigator, vm: H
                     }
                 }
             }
+        }
+    }
+}
+
+private fun LazyListScope.allTasksLink(navigator: Navigator, count: Int) {
+    item(key = "all-tasks") {
+        Row(
+            Modifier.fillMaxWidth().clickable { navigator.switchTo(TopLevel.Tasks) }.padding(horizontal = QuireTheme.spacing.screen, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("All tasks" + if (count > 0) " · $count open" else "", style = QuireTheme.typography.labelLarge, color = QuireTheme.colors.accent, modifier = Modifier.weight(1f))
+            QuireIconImage(QuireIcons.ChevronRight, null, tint = QuireTheme.colors.accent)
         }
     }
 }

@@ -59,6 +59,7 @@ import com.rajdeepbiswas.quire.core.ui.ReminderSheet
 import com.rajdeepbiswas.quire.core.ui.RepeatSheet
 import com.rajdeepbiswas.quire.core.ui.TimePickerSheet
 import com.rajdeepbiswas.quire.core.ui.repeatLabel
+import com.rajdeepbiswas.quire.core.ui.reminderSummary
 import java.time.ZoneId
 
 /** This / This and following / All (docs/03-screens.md §5). */
@@ -116,8 +117,7 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
                 (occ?.location ?: event.location)?.takeIf { it.isNotBlank() }?.let { SettingRow("Location", icon = QuireIcons.Location, subtitle = it) }
                 SettingRow(
                     "Reminders", icon = QuireIcons.Bell,
-                    subtitle = state.reminders.mapNotNull { it.offsetMin }.sorted().joinToString { Format.offset(it) }.ifEmpty { "None" } +
-                        if (event.deliveryMode?.name == "Alarm" && state.reminders.isNotEmpty()) " · Alarm" else "",
+                    subtitle = reminderSummary(state.reminders.mapNotNull { it.offsetMin }, event.deliveryMode),
                 )
                 event.description?.let {
                     SectionHeader("Description")
@@ -174,7 +174,7 @@ fun EventEditorRoute(viewModel: EventEditorViewModel) {
             SettingRow("Repeat", icon = QuireIcons.Repeat, subtitle = repeatLabel(f.recurrence), onClick = { sheet = EventSheet.Repeat })
             SettingRow(
                 "Reminders", icon = QuireIcons.Bell,
-                subtitle = Format.offsets(f.reminders) + if (f.mode?.name == "Alarm" && f.reminders.isNotEmpty()) " · Alarm" else "",
+                subtitle = reminderSummary(f.reminders, f.mode),
                 onClick = { sheet = EventSheet.Reminders },
             )
             QuireTextField(

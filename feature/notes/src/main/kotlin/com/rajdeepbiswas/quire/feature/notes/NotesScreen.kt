@@ -43,6 +43,7 @@ import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIconImage
 import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcons
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.model.Note
+import com.rajdeepbiswas.quire.core.navigation.CreateKey
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
 import com.rajdeepbiswas.quire.core.navigation.NoteEditorKey
 import com.rajdeepbiswas.quire.core.ui.relativeAgo
@@ -68,7 +69,7 @@ fun NotesRoute(viewModel: NotesViewModel = hiltViewModel()) {
                     if (state.query.isBlank()) stringResource(R.string.notes_empty_title) else "No matching notes",
                     if (state.query.isBlank()) "Write anything. Type / for blocks and @ to link a task or event." else "Try another word.",
                     actionLabel = if (state.query.isBlank()) "New note" else null,
-                    onAction = viewModel::create,
+                    onAction = { navigator.navigate(CreateKey("note")) },
                 )
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
@@ -84,7 +85,7 @@ fun NotesRoute(viewModel: NotesViewModel = hiltViewModel()) {
                 }
             }
         }
-        QuickCaptureButton(viewModel::create, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+        QuickCaptureButton({ navigator.navigate(CreateKey("note")) }, Modifier.align(Alignment.BottomEnd).padding(20.dp))
         QuireSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }
 }

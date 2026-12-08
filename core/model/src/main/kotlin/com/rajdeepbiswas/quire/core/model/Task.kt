@@ -14,7 +14,10 @@ enum class TaskPriority(val stored: Int) {
 }
 
 enum class DeliveryMode(val stored: String) {
-    Notification("notification"), Alarm("alarm");
+    Notification("notification"), Alarm("alarm"),
+
+    /** Ring like an alarm and also leave a notification. */
+    Both("both");
 
     companion object {
         fun fromStored(value: String?): DeliveryMode? = entries.firstOrNull { it.stored == value }

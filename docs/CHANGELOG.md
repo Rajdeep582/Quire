@@ -1,6 +1,20 @@
 # CHANGELOG
 
 ## [Unreleased]
+### Changed (owner feedback, 2026-12-08 evening)
+- One **Create** screen for every + button (Home, Tasks, Calendar, Notes, shortcuts, share): Task / Event / Note tabs, each with its full options.
+  - Task: date (Today / Tomorrow / No date / picker), time, repeat, reminder offsets, delivery **Notification / Alarm / Both**, priority, list (pick or create), subtasks, notes.
+  - Event: all-day, start/end date + time, repeat, reminders + delivery, location, colour, description.
+  - Note: body, pin, start as checklist, link tasks/events (mention + backlink).
+  - Typed text ("tomorrow 6pm remind 15 min before") fills the options; where + was tapped (Home = today, a calendar day/slot) is the default.
+- New delivery mode **Both**: rings as an alarm and leaves a notification (two scheduled fires per reminder).
+- Home lists only overdue, today, tomorrow and the day after ("Coming up"), plus an "All tasks" link to the Tasks tab.
+- Tasks tab gets a + button; Calendar + and week-slot taps open Create (any type) on that day/time.
+- Diary passphrase: any 6–25 characters, no strength rules.
+- Back / predictive-back is a cross-fade (no shrinking card).
+### Fixed
+- Rows of a previous account could survive on the device and show after signing up with a new account; the local database is now bound to one account and cleared when a different one signs in.
+- Screens with text fields left a blank band above the keyboard (bottom bar height counted twice).
 ### Added
 - 2026-12-07: Phase 0 — `docs/00-understanding.md`, `docs/PROGRESS.md`, `docs/CHANGELOG.md`, `docs/adr/`.
 - 2026-12-07: Phase 1 — `docs/01-research.md`, draft ADRs 0001 backend, 0002 sync, 0003 encryption, 0004 editor, 0005 navigation, 0006 AI provider.

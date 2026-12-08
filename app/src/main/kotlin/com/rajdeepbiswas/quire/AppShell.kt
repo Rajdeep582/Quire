@@ -1,5 +1,8 @@
 package com.rajdeepbiswas.quire
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +13,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,7 +47,7 @@ import com.rajdeepbiswas.quire.core.navigation.TasksKey
 import com.rajdeepbiswas.quire.core.navigation.TopLevel
 import com.rajdeepbiswas.quire.core.navigation.CaptureKind
 import com.rajdeepbiswas.quire.core.navigation.parseTarget
-import com.rajdeepbiswas.quire.feature.capture.QuickCaptureSheet
+import com.rajdeepbiswas.quire.core.navigation.CreateKey
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -60,11 +67,16 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
     val activity = LocalActivity.current
     val stack = stacks.getValue(current)
 
-    var capture by remember { mutableStateOf<Pair<String, CaptureKind>?>(null) }
     val navigator = remember(stacks) {
         object : Navigator {
             override fun capture(text: String, kind: CaptureKind) {
-                capture = text to kind
+                val type = when (kind) {
+                    CaptureKind.Event -> "event"
+                    CaptureKind.Note -> "note"
+                    else -> "task"
+                }
+                // Home's quick add schedules for today by default; elsewhere the user picks.
+                navigate(CreateKey(type = type, epochDay = if (current == TopLevel.Home && text.isBlank()) java.time.LocalDate.now().toEpochDay() else null, text = text))
             }
 
             override fun navigate(key: NavKey) {
@@ -99,8 +111,15 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
+        // Screens use imePadding(); the bottom bar already sits under the keyboard, so tell them its
+        // height is consumed — otherwise they leave a bar-sized blank gap above the keyboard.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        var barHeight by remember { mutableStateOf(0.dp) }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).windowInsetsPadding(WindowInsets.statusBars)) {
+            Box(
+                Modifier.weight(1f).windowInsetsPadding(WindowInsets.statusBars)
+                    .consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = barHeight)),
+            ) {
                 NavDisplay(
                     backStack = stack,
                     onBack = navigator::back,
@@ -111,6 +130,10 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                     entryProvider = entryProvider {
                         installers.forEach { it.install(this) }
                     },
+                    // Stock-Android feel: quick cross-fade both ways, including predictive back (no shrinking card).
+                    transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
+                    popTransitionSpec = { fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(160)) },
+                    predictivePopTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
                 )
             }
             QuireNavBar(
@@ -132,9 +155,8 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                         current = selected
                     }
                 },
-                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                modifier = Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }.windowInsetsPadding(WindowInsets.navigationBars),
             )
         }
-        capture?.let { (text, kind) -> QuickCaptureSheet(text, kind, onClose = { capture = null }) }
     }
 }

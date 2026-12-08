@@ -38,7 +38,7 @@ import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcons
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.model.EventOccurrence
 import com.rajdeepbiswas.quire.core.navigation.EventDetailKey
-import com.rajdeepbiswas.quire.core.navigation.EventEditorKey
+import com.rajdeepbiswas.quire.core.navigation.CreateKey
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
 import com.rajdeepbiswas.quire.core.navigation.TaskDetailKey
 import com.rajdeepbiswas.quire.core.ui.Format
@@ -100,18 +100,18 @@ fun CalendarRoute(epochDay: Long?, viewModel: CalendarViewModel = hiltViewModel(
                 }
                 CalendarView.Week -> TimeGrid(
                     state.weekDays, state.today, state, openEvent, { navigator.navigate(TaskDetailKey(it.id)) },
-                    { d, m -> navigator.navigate(EventEditorKey(epochDay = d.toEpochDay(), startMinute = m)) },
+                    { d, m -> navigator.navigate(CreateKey("event", epochDay = d.toEpochDay(), startMinute = m)) },
                     { viewModel.select(it); viewModel.setView(CalendarView.Day) }, Modifier.fillMaxSize().then(swipe),
                 )
                 CalendarView.Day -> TimeGrid(
                     listOf(state.selected), state.today, state, openEvent, { navigator.navigate(TaskDetailKey(it.id)) },
-                    { d, m -> navigator.navigate(EventEditorKey(epochDay = d.toEpochDay(), startMinute = m)) },
+                    { d, m -> navigator.navigate(CreateKey("event", epochDay = d.toEpochDay(), startMinute = m)) },
                     {}, Modifier.fillMaxSize().then(swipe),
                 )
             }
         }
         QuickCaptureButton(
-            { navigator.navigate(EventEditorKey(epochDay = state.selected.toEpochDay())) },
+            { navigator.navigate(CreateKey("event", epochDay = state.selected.toEpochDay())) },
             Modifier.align(Alignment.BottomEnd).padding(20.dp),
         )
     }
