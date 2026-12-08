@@ -84,7 +84,7 @@ class DiaryRepository @Inject constructor(
     private val writer: LocalWriter,
     private val session: DiarySession,
     private val deviceKeys: DeviceKeyStore,
-    private val auth: AuthRepository,
+    private val user: CurrentUser,
     private val engine: SyncEngine,
     private val clock: Clock,
     @Dispatcher(QuireDispatcher.Default) private val cpu: CoroutineDispatcher,
@@ -111,7 +111,7 @@ class DiaryRepository @Inject constructor(
 
     /** Creates the keyring. Returns the recovery key (show once). */
     suspend fun setUp(passphrase: CharArray): String = withContext(cpu) {
-        val userId = (auth.state.value as? AuthState.SignedIn)?.userId ?: error("Not signed in")
+        val userId = user.id() ?: error("Not signed in")
         val dek = DiaryCrypto.newDek()
         val salt = DiaryCrypto.newSalt()
         val params = DiaryCrypto.KdfParams()

@@ -15,3 +15,9 @@
 - 2026-12-08: Phase 4 approved. Device tests on emulator (no physical phone).
 - 2026-12-08: Phase 5 foundation — modules, DI, Room 3, DataStore, Nav3 shell, Supabase auth, sync engine + tests, backend schema/RLS/RPCs + SQL tests, channels, CI, Baseline Profile module.
   - Added to `libs.versions.toml`: KSP 2.3.15, Hilt 2.61, androidx.hilt 1.4.0, Room 3.0.3 (`androidx.room3`), sqlite 2.7.1 (bundled + framework for tests), Navigation 3 1.2.2, lifecycle-viewmodel-navigation3 2.11.1, DataStore 1.3.0, WorkManager 2.12.0, profileinstaller 1.4.1, benchmark 1.5.0, biometric 1.4.0, coroutines 1.11.0, serialization 1.13.0, collections-immutable 0.5.2, supabase-kt BOM 3.9.0 (auth, postgrest), Ktor OkHttp 3.6.2, Tink 1.24.0, Turbine 1.2.1, javax.inject 1, androidx.test.ext:junit 1.3.0.
+- 2026-12-08: Phase 6 (6.1–6.8) — tasks, home, calendar, reminders & alarms, notes, diary, AI, search/capture/settings/onboarding. Commit `062ea6d` and follow-ups.
+  - Added to `libs.versions.toml`: Bouncy Castle `bcprov-jdk18on` 1.87 (Argon2id, HKDF); `functions-kt` from supabase BOM 3.9.0.
+  - New modules: `core:domain` (JVM), `feature:alarms`, `feature:search`, `feature:capture`.
+  - Backend: `20261208000002_ai_quota.sql`; Edge Functions `ai-proxy` (Gemini, model via `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) and `delete-account`.
+  - ADR-0003 amended (JCA AES-GCM, AAD without revision); ADR-0011 alarm delivery.
+- 2026-12-08: Phases 7–9 — tests, `07-qa-report.md`, `07-accessibility.md`, `08-performance.md`, `08-security-review.md`, `09-privacy-policy.md`, `09-release-checklist.md`; `qa` build type (release + debug signing) for emulator testing; app version 1.0.0.

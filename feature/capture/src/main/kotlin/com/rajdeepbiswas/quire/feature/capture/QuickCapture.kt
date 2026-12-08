@@ -112,8 +112,18 @@ class CaptureViewModel @Inject constructor(private val capture: CaptureRepositor
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             var p = s.effective ?: capture.parse(s.text)
-            if (p.confidence < 0.6 && s.type != CaptureType.Note) {
-                ai.parseCapture(s.text, s.today)?.let { p = it; _state.update { st -> st.copy(aiUsed = true) } }
+            if (p.confidence < 0.6 && s.type != CaptureType.Note && !s.aiUsed) {
+                // AI output is only a preview (docs/04-ai.md §2): show its chips, save on the next tap.
+                val suggestion = ai.parseCapture(s.text, s.today)
+                if (suggestion != null) {
+                    _state.update {
+                        it.copy(
+                            parsed = suggestion, removed = emptySet(), aiUsed = true, saving = false,
+                            type = if (it.typeLocked) it.type else if (suggestion.kind == QuickCaptureParser.Kind.Event) CaptureType.Event else it.type,
+                        )
+                    }
+                    return@launch
+                }
             }
             val kind = when (s.type) {
                 CaptureType.Event -> CaptureRepository.Kind.Event
@@ -162,7 +172,7 @@ fun QuickCaptureSheet(initialText: String, kind: CaptureKind, onClose: () -> Uni
             }
         }
         Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.aiUsed) Text("AI", style = QuireTheme.typography.labelSmall, color = QuireTheme.colors.accent)
+            if (state.aiUsed) Text("AI suggestion — check the chips, then Save", style = QuireTheme.typography.labelSmall, color = QuireTheme.colors.accent)
             Spacer(Modifier.weight(1f))
             QuireButton("Save", viewModel::save, enabled = state.text.isNotBlank(), loading = state.saving)
         }

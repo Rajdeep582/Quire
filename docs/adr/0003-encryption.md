@@ -15,3 +15,12 @@ Status: **Accepted** (2026-12-08, Phase 4) · Roles: Security Engineer, Android 
 
 ## Consequences
 Lose passphrase **and** recovery key = diary unrecoverable (accepted by default; confirm). Passphrase change = re-wrap DEK only. Key rotation = new DEK + background re-encrypt.
+
+## Amendment (2026-12-08, Phase 6.6 — spikes S4/S5 resolved)
+| Item | Final |
+|---|---|
+| Content cipher | AES-256-GCM via JCA (`javax.crypto`) with a raw 256-bit DEK; random 96-bit IV per write. Tink stays for the session store. Reason: the DEK must be wrapped by three different KEKs (passphrase, recovery, Keystore) and exported raw — simpler and auditable with JCA. |
+| Associated data | `entry id ‖ key version` (revision removed: the server bumps revision on every accepted write, which would make ciphertext undecryptable). Server conflict copies keep the original id as AAD; the client falls back to `conflict_of`. |
+| Argon2id | Bouncy Castle `bcprov-jdk18on` 1.87, m = 64 MiB, t = 3, p = 1 (params stored per keyring for future tuning) |
+| Recovery key | 128-bit, shown once as 26 Base32 chars in groups of 4; KEK = HKDF-SHA256 |
+| Device unlock | Keystore AES-GCM key, `setUserAuthenticationParameters(0, BIOMETRIC_STRONG or DEVICE_CREDENTIAL)`, invalidated on enrolment change; only offered when the device has a screen lock |

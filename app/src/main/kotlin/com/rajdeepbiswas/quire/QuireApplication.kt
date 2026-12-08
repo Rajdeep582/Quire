@@ -45,6 +45,7 @@ class QuireApplication : Application(), Configuration.Provider {
         // Direct boot (before first unlock): credential storage (DB, DataStore, WorkManager) is not
         // available. Only the alarm mirror runs then (SystemEventsReceiver / FireReceiver).
         if (!getSystemService(UserManager::class.java).isUserUnlocked) return
+        com.rajdeepbiswas.quire.core.network.BackendConfig.init(this)
         auth.get().bindSyncToSession()
         scheduler.get().start()
         ReconcileWorker.schedule(this)

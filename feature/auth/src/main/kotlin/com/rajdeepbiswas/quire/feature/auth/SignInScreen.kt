@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,10 @@ import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 @Composable
 fun SignInRoute(viewModel: SignInViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    if (viewModel.needsProjectUrl) {
+        ConnectProjectScreen(viewModel::saveProjectUrl)
+        return
+    }
     SignInScreen(state, viewModel::onEmail, viewModel::onPassword, viewModel::submit, viewModel::toggleMode)
 }
 
@@ -100,5 +105,44 @@ fun SignInScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/** One-time Supabase Project URL entry (Supabase → Project Settings → API → Project URL). */
+@Composable
+private fun ConnectProjectScreen(onSave: (android.content.Context, String) -> Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var url by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    var error by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val c = QuireTheme.colors
+    Column(
+        Modifier.fillMaxSize().background(c.background).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 28.dp, vertical = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("QUIRE", style = QuireTheme.typography.overline, color = c.textTertiary)
+        Text("Connect your cloud", style = QuireTheme.typography.display, color = c.textPrimary)
+        Text(
+            "Paste your Supabase Project URL (Project Settings → API). It looks like https://abcd1234.supabase.co. You only do this once on this phone.",
+            style = QuireTheme.typography.bodyMedium, color = c.textSecondary,
+        )
+        QuireTextField(
+            value = url, onValueChange = { url = it.trim(); error = null }, label = "Project URL", leadingIcon = QuireIcons.Cloud,
+            errorText = error, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+        )
+        QuireButton(
+            text = "Save and restart",
+            onClick = {
+                if (onSave(context, url)) {
+                    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                        ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    context.startActivity(intent)
+                    Runtime.getRuntime().exit(0)
+                } else {
+                    error = "Enter the full https:// address"
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

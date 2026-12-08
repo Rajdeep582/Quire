@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "com.rajdeepbiswas.quire"
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
     buildFeatures.buildConfig = true
     buildTypes {
@@ -24,6 +24,15 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "FLAG_DEBUG_TOOLS", "false")
         }
+        // Release code (R8, shrinking) signed with the debug key, installable side by side for QA on
+        // the emulator. Never distributed — Play builds use the owner's upload key.
+        create("qa") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 }
 
@@ -34,6 +43,7 @@ dependencies {
     implementation(project(":core:navigation"))
     implementation(project(":core:data"))
     implementation(project(":core:sync"))
+    implementation(project(":core:network"))
     implementation(project(":core:notifications"))
     implementation(project(":feature:auth"))
     implementation(project(":feature:home"))

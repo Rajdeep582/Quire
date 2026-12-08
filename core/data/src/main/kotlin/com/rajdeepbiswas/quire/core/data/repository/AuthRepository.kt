@@ -33,11 +33,17 @@ class AuthRepository @Inject constructor(
     private val scheduler: SyncScheduler,
     private val cleanups: dagger.Lazy<Set<@JvmSuppressWildcards SessionCleanup>>,
     @ApplicationScope private val scope: CoroutineScope,
-) {
+) : CurrentUser {
+    override fun id(): String? = (state.value as? AuthState.SignedIn)?.userId
+
     val state: StateFlow<AuthState> = auth.state.distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, AuthState.Initializing)
 
     val isBackendConfigured: Boolean get() = BackendConfig.isConfigured
+    val backendHasKey: Boolean get() = BackendConfig.hasKey
+
+    /** Stores the Supabase Project URL entered on the sign-in screen (app restart required). */
+    fun saveBackendUrl(context: android.content.Context, url: String): Boolean = BackendConfig.saveUrl(context, url)
 
     /** Starts/stops background sync with the session (call once from Application). */
     fun bindSyncToSession() {

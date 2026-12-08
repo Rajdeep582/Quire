@@ -15,4 +15,5 @@ dependencies {
     api(project(":core:security"))
     api(project(":core:sync"))
     testImplementation(project(":core:testing"))
+    testImplementation(libs.androidx.test.ext.junit)
 }

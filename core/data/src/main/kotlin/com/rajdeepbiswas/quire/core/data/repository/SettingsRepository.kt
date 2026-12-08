@@ -23,7 +23,7 @@ class SettingsRepository @Inject constructor(
     private val rows: SyncRowsDao,
     private val adapter: SettingsSyncedSyncAdapter,
     private val writer: LocalWriter,
-    private val auth: AuthRepository,
+    private val user: CurrentUser,
     private val clock: Clock,
 ) {
     val settings: Flow<SyncedSettings> = dao.observe().map { it.toModel() }
@@ -31,7 +31,7 @@ class SettingsRepository @Inject constructor(
     suspend fun current(): SyncedSettings = dao.get().toModel()
 
     suspend fun update(change: (SyncedSettings) -> SyncedSettings) {
-        val userId = (auth.state.value as? AuthState.SignedIn)?.userId ?: return
+        val userId = user.id() ?: return
         val id = UUID.nameUUIDFromBytes("quire-settings:$userId".toByteArray()).toString()
         val before = rows.getSettingsSynced(id)
         val next = change(before.toModel())

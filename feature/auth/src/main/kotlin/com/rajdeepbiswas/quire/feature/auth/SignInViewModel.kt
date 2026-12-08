@@ -31,6 +31,11 @@ class SignInViewModel @Inject constructor(private val auth: AuthRepository) : Vi
     )
     val state: StateFlow<SignInUiState> = _state
 
+    /** Prebuilt APK without a Project URL: ask for it once on this screen. */
+    val needsProjectUrl: Boolean get() = !auth.isBackendConfigured && auth.backendHasKey
+
+    fun saveProjectUrl(context: android.content.Context, url: String): Boolean = auth.saveBackendUrl(context, url)
+
     fun onEmail(value: String) = _state.update { it.copy(email = value, emailError = null, formError = null) }
     fun onPassword(value: String) = _state.update { it.copy(password = value, passwordError = null, formError = null) }
     fun toggleMode() = _state.update { it.copy(signUp = !it.signUp, formError = null, info = null) }

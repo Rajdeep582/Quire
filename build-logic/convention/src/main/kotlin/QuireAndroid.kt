@@ -25,7 +25,11 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
     extension.compileSdk = QuireSdk.COMPILE
     extension.compileSdkMinor = QuireSdk.COMPILE_MINOR
     extension.testOptions.unitTests.isIncludeAndroidResources = true
-    tasks.withType<Test>().configureEach { maxHeapSize = "2g" }
+    tasks.withType<Test>().configureEach {
+        maxHeapSize = "2g"
+        // Modules whose only test sources are generated (e.g. Room) must not fail the aggregate run.
+        failOnNoDiscoveredTests.set(false)
+    }
     dependencies {
         add("testImplementation", lib("junit4"))
         add("testImplementation", lib("kotlinx-coroutines-test"))

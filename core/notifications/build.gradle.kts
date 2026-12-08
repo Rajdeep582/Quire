@@ -16,4 +16,6 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     testImplementation(project(":core:testing"))
+    testImplementation(project(":core:sync"))
+    testImplementation(libs.androidx.test.ext.junit)
 }

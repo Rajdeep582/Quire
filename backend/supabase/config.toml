@@ -1,0 +1,6 @@
+# Minimal Supabase CLI config for deploying Quire's Edge Functions.
+[functions.ai-proxy]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

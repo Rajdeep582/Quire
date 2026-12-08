@@ -2,13 +2,19 @@
 
 | Path | What |
 |---|---|
-| `supabase/migrations/` | Schema, RLS, `sync_push` / `sync_pull` RPCs. Apply in order. |
-| `supabase/tests/` | Plain-SQL tests (sync merge rules, isolation, idempotency). Run on a throwaway Postgres only. |
+| `supabase/migrations/` | Schema, RLS, `sync_push` / `sync_pull` RPCs, AI quota. Apply in order. |
+| `supabase/functions/` | Edge Functions: `ai-proxy` (optional AI), `delete-account` (in-app account deletion). |
+| `supabase/tests/` | Plain-SQL tests (merge rules, isolation, idempotency, AI quota). Throwaway Postgres only. |
 
-**Apply to your project:** Supabase Dashboard → **SQL Editor** → **New query** → paste the migration file → **Run**.
+**Apply to your project:** Supabase Dashboard → **SQL Editor** → **New query** → paste each migration file in order → **Run**:
+1. `20261208000001_init.sql`
+2. `20261208000002_ai_quota.sql`
+
+**Edge Functions (optional — needed for AI features and "Delete account"):** Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor** → name `delete-account` → paste `functions/delete-account/index.ts` → Deploy. Repeat for `ai-proxy`. For AI also add the secret **GEMINI_API_KEY** (Edge Functions → Secrets; free key from aistudio.google.com, no card). Optional secret `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+With the Supabase CLI instead: `supabase functions deploy ai-proxy delete-account --project-ref <ref>`.
 
 **Run tests locally (any Postgres 15+):**
 ```
-psql -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql -f supabase/migrations/20261208000001_init.sql -f supabase/tests/sync_test.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql -f supabase/migrations/20261208000001_init.sql -f supabase/migrations/20261208000002_ai_quota.sql -f supabase/tests/sync_test.sql -f supabase/tests/ai_quota_test.sql
 ```
 Never run `tests/` against the real project (they insert into `auth.users`).

@@ -132,7 +132,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             QuireDivider(Modifier.padding(top = 8.dp))
             SectionHeader("AI (optional)")
             Text(
-                "Off by default. When on, only the text you type in quick capture or your rule-based daily brief is sent to Google Gemini through Quire's server. Diary entries are never sent.",
+                "Off by default. When on, only the text you type in quick capture or your rule-based daily brief is sent to Google Gemini through Quire's server. Diary entries are never sent. On Gemini's free tier, Google may use prompts to improve its products and reviewers may read them — leave these off if that isn't acceptable.",
                 style = QuireTheme.typography.bodySmall, color = c.textTertiary, modifier = Modifier.padding(horizontal = QuireTheme.spacing.screen),
             )
             SettingRow("Smarter quick capture", icon = QuireIcons.Sparkles, subtitle = "Understands phrasing the built-in parser can't", trailing = {
