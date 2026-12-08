@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,6 +143,8 @@ fun TaskRow(
     priority: Priority = Priority.None,
     meta: TaskMeta = TaskMeta(),
     overdue: Boolean = false,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = QuireTheme.colors
     val t = QuireTheme.typography
@@ -150,7 +153,8 @@ fun TaskRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClickLabel = "Open task", onClick = onClick)
+            .background(if (selected) c.surface2 else Color.Transparent)
+            .combinedClickable(onClickLabel = "Open task", onLongClickLabel = "Select", onLongClick = onLongClick, onClick = onClick)
             .padding(start = 4.dp, end = QuireTheme.spacing.screen),
         verticalAlignment = Alignment.CenterVertically,
     ) {

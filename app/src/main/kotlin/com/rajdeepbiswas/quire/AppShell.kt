@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,16 +38,20 @@ import com.rajdeepbiswas.quire.core.navigation.Navigator
 import com.rajdeepbiswas.quire.core.navigation.NotesKey
 import com.rajdeepbiswas.quire.core.navigation.TasksKey
 import com.rajdeepbiswas.quire.core.navigation.TopLevel
+import com.rajdeepbiswas.quire.core.navigation.CaptureKind
+import com.rajdeepbiswas.quire.core.navigation.parseTarget
+import com.rajdeepbiswas.quire.feature.capture.QuickCaptureSheet
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Signed-in shell: bottom bar + one Nav3 back stack per tab (state kept when switching tabs).
  * Back on a tab root returns to Home; back on Home leaves the app (predictive back via NavDisplay).
  */
 @Composable
-fun AppShell(installers: Set<EntryProviderInstaller>) {
+fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<Launch?>) {
     val stacks: Map<TopLevel, NavBackStack<NavKey>> = mapOf(
         TopLevel.Home to rememberNavBackStack(HomeKey),
-        TopLevel.Tasks to rememberNavBackStack(TasksKey),
+        TopLevel.Tasks to rememberNavBackStack(TasksKey()),
         TopLevel.Calendar to rememberNavBackStack(CalendarKey()),
         TopLevel.Notes to rememberNavBackStack(NotesKey),
         TopLevel.Diary to rememberNavBackStack(DiaryKey),
@@ -54,8 +60,13 @@ fun AppShell(installers: Set<EntryProviderInstaller>) {
     val activity = LocalActivity.current
     val stack = stacks.getValue(current)
 
+    var capture by remember { mutableStateOf<Pair<String, CaptureKind>?>(null) }
     val navigator = remember(stacks) {
         object : Navigator {
+            override fun capture(text: String, kind: CaptureKind) {
+                capture = text to kind
+            }
+
             override fun navigate(key: NavKey) {
                 stacks.getValue(current).add(key)
             }
@@ -75,6 +86,16 @@ fun AppShell(installers: Set<EntryProviderInstaller>) {
                 }
             }
         }
+    }
+
+    val pending by launch.collectAsState()
+    LaunchedEffect(pending) {
+        when (val l = pending) {
+            is Launch.Open -> parseTarget(l.target)?.let { (top, key) -> navigator.switchTo(top, key) }
+            is Launch.Capture -> navigator.capture(l.text, CaptureKind.entries.firstOrNull { it.name.equals(l.kind, true) } ?: CaptureKind.Auto)
+            null -> Unit
+        }
+        launch.value = null
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
@@ -114,5 +135,6 @@ fun AppShell(installers: Set<EntryProviderInstaller>) {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
             )
         }
+        capture?.let { (text, kind) -> QuickCaptureSheet(text, kind, onClose = { capture = null }) }
     }
 }

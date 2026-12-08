@@ -12,3 +12,4 @@ captures/
 # Claude desktop app scratch folder
 Claude outputs/
 *.hprof
+.sync/

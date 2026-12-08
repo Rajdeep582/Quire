@@ -1,6 +1,8 @@
 package com.rajdeepbiswas.quire.feature.notes
 
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.rajdeepbiswas.quire.core.navigation.EntryProviderInstaller
+import com.rajdeepbiswas.quire.core.navigation.NoteEditorKey
 import com.rajdeepbiswas.quire.core.navigation.NotesKey
 import dagger.Module
 import dagger.Provides
@@ -14,6 +16,11 @@ object NotesEntries {
     @Provides
     @IntoSet
     fun entries(): EntryProviderInstaller = EntryProviderInstaller { scope ->
-        with(scope) { entry<NotesKey> { NotesRoute() } }
+        with(scope) {
+            entry<NotesKey> { NotesRoute() }
+            entry<NoteEditorKey> { key ->
+                NoteEditorRoute(hiltViewModel<NoteEditorViewModel, NoteEditorViewModel.Factory>(key = key.id) { it.create(key.id) })
+            }
+        }
     }
 }

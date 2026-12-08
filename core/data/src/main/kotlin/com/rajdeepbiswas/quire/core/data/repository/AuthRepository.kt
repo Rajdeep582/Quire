@@ -31,6 +31,7 @@ class AuthRepository @Inject constructor(
     private val db: QuireDatabase,
     private val engine: SyncEngine,
     private val scheduler: SyncScheduler,
+    private val cleanups: dagger.Lazy<Set<@JvmSuppressWildcards SessionCleanup>>,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     val state: StateFlow<AuthState> = auth.state.distinctUntilChanged()
@@ -66,10 +67,17 @@ class AuthRepository @Inject constructor(
         }
         scheduler.stopAll()
         auth.signOut()
+        cleanups.get().forEach { runCatching { it.onSignOut() } }
         db.withWriteTransaction {
             db.outboxDao().deleteAll()
             db.taskDao().deleteAll()
             db.syncMetaDao().deleteAll()
+            db.scheduledAlarm().deleteAll()
+            with(db.syncRows()) {
+                clearSubtask(); clearTaskList(); clearTag(); clearTaskTag(); clearEvent(); clearEventOverride()
+                clearReminder(); clearAlarm(); clearNote(); clearNoteLink(); clearDiaryEntry(); clearDiaryKeyring()
+                clearSettingsSynced()
+            }
         }
         return SignOutResult.Done
     }

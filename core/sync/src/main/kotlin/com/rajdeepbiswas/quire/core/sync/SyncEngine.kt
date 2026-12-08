@@ -74,6 +74,8 @@ class SyncEngine @Inject constructor(
                         fields = SyncJson.parseToJsonElement(it.fields).jsonObject,
                         clocks = SyncJson.parseToJsonElement(it.clocks).jsonObject,
                         baseRevision = it.baseRevision,
+                        // Conflicted diary copies take the op id as their new row id (idempotent on retry).
+                        conflictId = if (it.entity == "diary_entry") it.opId else null,
                     )
                 },
             )
@@ -94,7 +96,10 @@ class SyncEngine @Inject constructor(
             if (rows.isEmpty()) return
             db.withWriteTransaction {
                 for (row in rows) {
-                    registry[row.entity]?.applyRemote(row.row, hlc)
+                    val adapter = registry[row.entity] ?: continue
+                    val rid = row.row["id"]?.jsonPrimitive?.content
+                    val pending = adapter.revisioned && rid != null && db.outboxDao().pendingFor(row.entity, rid) > 0
+                    adapter.applyRemote(row.row, hlc, pending)
                     cursor = maxOf(cursor, row.row.serverSeq())
                 }
                 val current = db.syncMetaDao().get() ?: SyncMetaEntity()

@@ -1,0 +1,227 @@
+package com.rajdeepbiswas.quire.feature.diary
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.rajdeepbiswas.quire.core.common.Clock
+import com.rajdeepbiswas.quire.core.data.repository.DiaryLockState
+import com.rajdeepbiswas.quire.core.data.repository.DiaryRepository
+import com.rajdeepbiswas.quire.core.data.repository.DiaryUnlockResult
+import com.rajdeepbiswas.quire.core.data.repository.PreferencesRepository
+import com.rajdeepbiswas.quire.core.model.DiaryEntry
+import com.rajdeepbiswas.quire.core.model.DiaryPayload
+import com.rajdeepbiswas.quire.core.model.UserPreferences
+import com.rajdeepbiswas.quire.core.navigation.DiaryEntryKey
+import com.rajdeepbiswas.quire.core.security.DiaryCrypto
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.crypto.Cipher
+import javax.inject.Inject
+
+data class DiaryUiState(
+    val lock: DiaryLockState? = null,
+    val entries: List<DiaryEntry> = emptyList(),
+    val month: YearMonth? = null,
+    val today: LocalDate = LocalDate.now(),
+    val busy: Boolean = false,
+    val error: String? = null,
+    val recoveryKey: String? = null,
+    val deviceUnlockAvailable: Boolean = false,
+    val deviceUnlockEnabled: Boolean = false,
+    val prefs: UserPreferences = UserPreferences(),
+) {
+    val months: List<YearMonth> get() = entries.map { YearMonth.from(it.date) }.distinct().sortedDescending()
+    val visible: List<DiaryEntry> get() = month?.let { m -> entries.filter { YearMonth.from(it.date) == m } } ?: entries
+    val hasToday: Boolean get() = entries.any { it.date == today }
+}
+
+@HiltViewModel
+class DiaryViewModel @Inject constructor(
+    private val diary: DiaryRepository,
+    private val prefs: PreferencesRepository,
+    private val clock: Clock,
+) : ViewModel() {
+    private val ui = MutableStateFlow(DiaryUiState())
+
+    val state: StateFlow<DiaryUiState> = combine(diary.lockState, diary.entries, ui, prefs.preferences) { lock, entries, u, p ->
+        u.copy(lock = lock, entries = entries.sortedWith(compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }), today = LocalDate.now(clock.zone()), prefs = p)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryUiState())
+
+    init {
+        viewModelScope.launch {
+            ui.update { it.copy(deviceUnlockAvailable = diary.canUseDeviceUnlock(), deviceUnlockEnabled = diary.isDeviceUnlockEnabled()) }
+            if (diary.lockState.first() == DiaryLockState.NotSetUp) diary.refreshKeyring()
+        }
+    }
+
+    fun setMonth(m: YearMonth?) = ui.update { it.copy(month = m) }
+    fun clearError() = ui.update { it.copy(error = null) }
+
+    fun setUp(pass: String, confirm: String) {
+        when {
+            pass != confirm -> { ui.update { it.copy(error = "Passphrases don't match") }; return }
+            DiaryCrypto.strength(pass.toCharArray()) < 3 -> { ui.update { it.copy(error = "Make it longer or mix words, numbers and symbols") }; return }
+        }
+        busy {
+            if (diary.refreshKeyring()) {
+                ui.update { it.copy(error = "Your diary was already set up on another device. Unlock it with that passphrase.") }
+            } else {
+                val key = diary.setUp(pass.toCharArray())
+                ui.update { it.copy(recoveryKey = key) }
+            }
+        }
+    }
+
+    fun recoveryAcknowledged() = ui.update { it.copy(recoveryKey = null) }
+
+    fun unlock(pass: String) = busy {
+        if (diary.unlockWithPassphrase(pass.toCharArray()) != DiaryUnlockResult.Success) ui.update { it.copy(error = "That passphrase didn't work") }
+    }
+
+    fun unlockWithRecovery(key: String) = busy {
+        if (diary.unlockWithRecoveryKey(key) != DiaryUnlockResult.Success) ui.update { it.copy(error = "That recovery key didn't work") }
+    }
+
+    suspend fun unlockCipher(): Cipher? = diary.unlockCipher()
+    fun completeDeviceUnlock(cipher: Cipher) = busy { diary.completeDeviceUnlock(cipher) }
+
+    fun enableCipher(): Cipher? = diary.enableCipher()
+    fun completeEnable(cipher: Cipher) = busy {
+        diary.completeEnable(cipher)
+        ui.update { it.copy(deviceUnlockEnabled = true) }
+    }
+    fun disableDeviceUnlock() = busy {
+        diary.disableDeviceUnlock()
+        ui.update { it.copy(deviceUnlockEnabled = false) }
+    }
+
+    fun changePassphrase(pass: String, confirm: String, onDone: () -> Unit) {
+        if (pass != confirm) { ui.update { it.copy(error = "Passphrases don't match") }; return }
+        if (DiaryCrypto.strength(pass.toCharArray()) < 3) { ui.update { it.copy(error = "Make it longer or mix words, numbers and symbols") }; return }
+        busy { diary.changePassphrase(pass.toCharArray()); onDone() }
+    }
+
+    fun regenerateRecovery() = busy { ui.update { it.copy(recoveryKey = null) }; val k = diary.regenerateRecoveryKey(); ui.update { it.copy(recoveryKey = k) } }
+    fun setLockSeconds(s: Int) = viewModelScope.launch { prefs.setDiaryLockSeconds(s) }
+    fun lock() = diary.lock()
+
+    private fun busy(block: suspend () -> Unit) {
+        ui.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: Exception) {
+                ui.update { it.copy(error = e.message ?: "Something went wrong") }
+            } finally {
+                ui.update { it.copy(busy = false) }
+            }
+        }
+    }
+}
+
+data class DiaryEntryUiState(
+    val loading: Boolean = true,
+    val locked: Boolean = false,
+    val id: String? = null,
+    val date: LocalDate = LocalDate.now(),
+    val payload: DiaryPayload = DiaryPayload(),
+    val editing: Boolean = true,
+    val conflict: Boolean = false,
+    val prevId: String? = null,
+    val nextId: String? = null,
+    val saved: Boolean = true,
+    val closed: Boolean = false,
+)
+
+@HiltViewModel(assistedFactory = DiaryEntryViewModel.Factory::class)
+class DiaryEntryViewModel @AssistedInject constructor(
+    @Assisted private val key: DiaryEntryKey,
+    private val diary: DiaryRepository,
+    private val prefs: PreferencesRepository,
+    private val clock: Clock,
+    @com.rajdeepbiswas.quire.core.common.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
+) : ViewModel() {
+    @AssistedFactory
+    interface Factory {
+        fun create(key: DiaryEntryKey): DiaryEntryViewModel
+    }
+
+    private val _state = MutableStateFlow(DiaryEntryUiState())
+    val state: StateFlow<DiaryEntryUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            if (diary.lockState.first() != DiaryLockState.Unlocked) {
+                _state.value = DiaryEntryUiState(loading = false, locked = true)
+                return@launch
+            }
+            load(key.id, key.edit)
+        }
+        viewModelScope.launch {
+            diary.lockState.collect { if (it == DiaryLockState.Locked) _state.update { s -> s.copy(locked = true) } }
+        }
+    }
+
+    private suspend fun load(id: String?, edit: Boolean) {
+        val p = prefs.preferences.first()
+        val entry = id?.let { diary.get(it) }
+        val all = diary.entries.first().sortedWith(compareBy<DiaryEntry> { it.date }.thenBy { it.createdAt })
+        val i = all.indexOfFirst { it.id == entry?.id }
+        _state.value = DiaryEntryUiState(
+            loading = false,
+            id = entry?.id,
+            date = entry?.date ?: key.epochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(clock.zone()),
+            payload = entry?.let { DiaryPayload(1, it.title, it.body, it.font, it.fontSize, it.lineSpacing, it.mood, it.words) }
+                ?: DiaryPayload(font = p.diaryFont, size = p.diaryFontSize, spacing = p.diaryLineSpacing),
+            editing = edit || entry == null,
+            conflict = entry?.conflictOf != null,
+            prevId = all.getOrNull(i - 1)?.id?.takeIf { i > 0 },
+            nextId = all.getOrNull(i + 1)?.id?.takeIf { i >= 0 },
+        )
+    }
+
+    fun open(id: String) = viewModelScope.launch { flush(); load(id, false) }
+    fun edit() = _state.update { it.copy(editing = true) }
+    fun update(change: (DiaryPayload) -> DiaryPayload) = _state.update { it.copy(payload = change(it.payload), saved = false) }
+    fun setDate(date: LocalDate) = _state.update { it.copy(date = date, saved = false) }
+    fun setDefaultStyle() = viewModelScope.launch { _state.value.payload.let { prefs.setDiaryStyle(it.font, it.size, it.spacing) } }
+
+    fun done() = viewModelScope.launch {
+        flush()
+        _state.update { it.copy(editing = false) }
+        if (_state.value.id == null) _state.update { it.copy(closed = true) }
+    }
+
+    fun delete() = viewModelScope.launch {
+        _state.value.id?.let { diary.delete(it) }
+        _state.update { it.copy(closed = true, saved = true) }
+    }
+
+    private suspend fun flush() {
+        val s = _state.value
+        if (s.saved || s.locked) return
+        if (s.id == null && s.payload.body.isBlank() && s.payload.title.isBlank()) return
+        val id = diary.save(s.id, s.date, s.payload)
+        _state.update { it.copy(id = id, saved = true) }
+    }
+
+    fun saveNow() = viewModelScope.launch { flush() }
+
+    override fun onCleared() {
+        // Leaving the screen mid-edit still saves (while the diary is unlocked).
+        appScope.launch { runCatching { flush() } }
+        super.onCleared()
+    }
+}

@@ -25,6 +25,13 @@ abstract class SyncAdapter<E : SyncRow>(
     abstract fun withMeta(row: E, fieldClock: String, serverSeq: Long, syncState: String): E
     abstract fun idOf(row: E): String
 
+    /**
+     * Opaque, revision-checked rows (diary): never field-merged. Local edits carry the last server
+     * revision; on conflict the server keeps a conflicted copy (docs/04-sync.md §7).
+     */
+    open val revisioned: Boolean = false
+    open fun revisionOf(row: E): Int? = null
+
     fun toJson(row: E): JsonObject = SyncJson.encodeToJsonElement(serializer, row).jsonObject
     fun fromJson(json: JsonObject): E = SyncJson.decodeFromJsonElement(serializer, json)
 
@@ -40,7 +47,7 @@ abstract class SyncAdapter<E : SyncRow>(
      * Applies a server row. A local field wins only if its clock is newer than the server's clock
      * for that field (i.e. a local edit still waiting in the outbox).
      */
-    suspend fun applyRemote(remote: JsonObject, hlc: HlcGenerator) {
+    suspend fun applyRemote(remote: JsonObject, hlc: HlcGenerator, hasPendingOps: Boolean = false) {
         val id = remote["id"]?.jsonPrimitive?.contentOrNull ?: return
         val remoteClocks = remote["field_clock"] as? JsonObject ?: JsonObject(emptyMap())
         val serverSeq = remote["server_seq"]?.jsonPrimitive?.longOrNull ?: 0
@@ -49,6 +56,11 @@ abstract class SyncAdapter<E : SyncRow>(
 
         val local = load(id)
         val remoteValues = JsonObject(remote - "field_clock" - "server_seq")
+        if (revisioned) {
+            if (local != null && hasPendingOps) return
+            store(withMeta(fromJson(remoteValues), SyncJson.encodeToString(JsonObject.serializer(), remoteClocks), serverSeq, SyncRow.SYNCED))
+            return
+        }
         if (local == null) {
             val decoded = fromJson(remoteValues)
             store(withMeta(decoded, SyncJson.encodeToString(JsonObject.serializer(), remoteClocks), serverSeq, SyncRow.SYNCED))

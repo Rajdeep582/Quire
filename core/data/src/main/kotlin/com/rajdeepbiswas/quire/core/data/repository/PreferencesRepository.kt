@@ -11,4 +11,11 @@ class PreferencesRepository @Inject constructor(private val source: PreferencesD
     val preferences: Flow<UserPreferences> = source.preferences
     suspend fun setTheme(theme: ThemePreference) = source.setTheme(theme)
     suspend fun setAccent(accent: AccentPreference) = source.setAccent(accent)
+    suspend fun setOnboarded(done: Boolean) = source.setOnboarded(done)
+    suspend fun setDiaryLockSeconds(seconds: Int) = source.setDiaryLockSeconds(seconds)
+    suspend fun setDiaryStyle(font: String, size: Float, spacing: Float) = source.setDiaryStyle(font, size, spacing)
+    suspend fun setBriefDismissed(epochDay: Long) = source.setBriefDismissed(epochDay)
+    suspend fun addRecentSearch(q: String) = source.addRecentSearch(q)
+    suspend fun clearRecentSearches() = source.clearRecentSearches()
+    suspend fun clearDeviceSettings() = source.clear()
 }

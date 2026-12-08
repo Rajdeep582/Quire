@@ -14,6 +14,6 @@ class SyncRegistry @Inject constructor(adapters: Set<@JvmSuppressWildcards SyncA
     operator fun get(entity: String): SyncAdapter<*>? = byEntity[entity]
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

@@ -29,4 +29,13 @@ object DatabaseModule {
     @Provides fun taskDao(db: QuireDatabase): TaskDao = db.taskDao()
     @Provides fun outboxDao(db: QuireDatabase): OutboxDao = db.outboxDao()
     @Provides fun syncMetaDao(db: QuireDatabase): SyncMetaDao = db.syncMetaDao()
+    @Provides fun taskExtrasDao(db: QuireDatabase) = db.taskExtras()
+    @Provides fun eventDao(db: QuireDatabase) = db.event()
+    @Provides fun reminderDao(db: QuireDatabase) = db.reminder()
+    @Provides fun alarmDao(db: QuireDatabase) = db.alarm()
+    @Provides fun noteDao(db: QuireDatabase) = db.note()
+    @Provides fun diaryDao(db: QuireDatabase) = db.diary()
+    @Provides fun settingsDao(db: QuireDatabase) = db.settings()
+    @Provides fun scheduledAlarmDao(db: QuireDatabase) = db.scheduledAlarm()
+    @Provides fun syncRowsDao(db: QuireDatabase) = db.syncRows()
 }

@@ -25,8 +25,17 @@ class LocalWriter @Inject constructor(
     suspend fun <E : SyncRow> save(adapter: SyncAdapter<E>, before: E?, after: E) {
         val hlc = hlcSource.get()
         val wrote = db.withWriteTransaction {
-            val changed = adapter.changedFields(before, after)
+            var changed = adapter.changedFields(before, after)
             if (changed.isEmpty()) return@withWriteTransaction false
+            var baseRevision: Int? = null
+            if (adapter.revisioned) {
+                // Coalesce pending ops for this row so they share the last server revision.
+                val pending = db.outboxDao().opsFor(adapter.entity, adapter.idOf(after))
+                baseRevision = pending.firstOrNull()?.baseRevision ?: before?.let(adapter::revisionOf)
+                val merged = pending.fold(JsonObject(emptyMap())) { acc, op -> JsonObject(acc + SyncJson.parseToJsonElement(op.fields).jsonObject) }
+                changed = JsonObject(merged + changed)
+                if (pending.isNotEmpty()) db.outboxDao().delete(pending.map { it.opId })
+            }
             val stamp = hlc.next().toString()
             val clocks = JsonObject(changed.mapValues { JsonPrimitive(stamp) })
             val previous = before?.fieldClock?.let { SyncJson.parseToJsonElement(it).jsonObject } ?: JsonObject(emptyMap())
@@ -40,6 +49,7 @@ class LocalWriter @Inject constructor(
                     fields = SyncJson.encodeToString(JsonObject.serializer(), changed),
                     clocks = SyncJson.encodeToString(JsonObject.serializer(), clocks),
                     createdAt = clock.nowMillis(),
+                    baseRevision = baseRevision,
                 ),
             )
             val meta = db.syncMetaDao().get() ?: SyncMetaEntity()

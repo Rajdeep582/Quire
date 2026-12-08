@@ -26,6 +26,9 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox WHERE entity = :entity AND entity_id = :entityId")
     suspend fun pendingFor(entity: String, entityId: String): Int
 
+    @Query("SELECT * FROM outbox WHERE entity = :entity AND entity_id = :entityId ORDER BY created_at")
+    suspend fun opsFor(entity: String, entityId: String): List<OutboxEntity>
+
     @Query("DELETE FROM outbox")
     suspend fun deleteAll()
 }

@@ -14,6 +14,7 @@ object NotificationChannels {
             NotificationChannel(NotificationChannelIds.TASK_REMINDERS, context.getString(R.string.channel_task_reminders), NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(NotificationChannelIds.EVENT_REMINDERS, context.getString(R.string.channel_event_reminders), NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(NotificationChannelIds.ALARMS, context.getString(R.string.channel_alarms), NotificationManager.IMPORTANCE_HIGH).apply {
+                setBypassDnd(true)
                 // Sound is played by the ringing service on the alarm stream; the channel stays silent.
                 setSound(null, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
                 enableVibration(false)

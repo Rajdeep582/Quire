@@ -1,0 +1,198 @@
+package com.rajdeepbiswas.quire.feature.calendar
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.rajdeepbiswas.quire.core.common.Clock
+import com.rajdeepbiswas.quire.core.data.repository.EventDraft
+import com.rajdeepbiswas.quire.core.data.repository.EventRepository
+import com.rajdeepbiswas.quire.core.data.repository.NoteRepository
+import com.rajdeepbiswas.quire.core.data.repository.SettingsRepository
+import com.rajdeepbiswas.quire.core.model.DeliveryMode
+import com.rajdeepbiswas.quire.core.model.EditScope
+import com.rajdeepbiswas.quire.core.model.Event
+import com.rajdeepbiswas.quire.core.model.EventOccurrence
+import com.rajdeepbiswas.quire.core.model.Note
+import com.rajdeepbiswas.quire.core.model.Reminder
+import com.rajdeepbiswas.quire.core.navigation.EventEditorKey
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+data class EventDetailUiState(
+    val loading: Boolean = true,
+    val event: Event? = null,
+    val occurrence: EventOccurrence? = null,
+    val reminders: List<Reminder> = emptyList(),
+    val backlinks: List<Note> = emptyList(),
+)
+
+@HiltViewModel(assistedFactory = EventDetailViewModel.Factory::class)
+class EventDetailViewModel @AssistedInject constructor(
+    @Assisted private val id: String,
+    @Assisted private val occurrenceKey: Long?,
+    private val events: EventRepository,
+    notes: NoteRepository,
+    private val clock: Clock,
+) : ViewModel() {
+    @AssistedFactory
+    interface Factory {
+        fun create(id: String, occurrence: Long?): EventDetailViewModel
+    }
+
+    val state: StateFlow<EventDetailUiState> = combine(
+        events.observeEvent(id), events.observeReminders(id), notes.observeBacklinks(id), notes.observeAll(),
+    ) { e, rems, links, all ->
+        val occ = e?.let { findOccurrence(it) }
+        EventDetailUiState(false, e, occ, rems, all.filter { it.id in links })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventDetailUiState())
+
+    private suspend fun findOccurrence(e: Event): EventOccurrence? {
+        val day = when {
+            occurrenceKey == null -> e.startDate ?: e.start?.toLocalDate()
+            e.allDay -> LocalDate.ofEpochDay(occurrenceKey)
+            else -> Instant.ofEpochMilli(occurrenceKey).atZone(clock.zone()).toLocalDate()
+        } ?: return null
+        val list = events.occurrences(day.minusDays(1), day.plusDays(1)).filter { it.eventId == id }
+        return list.firstOrNull { occurrenceKey == null || it.originalStart == occurrenceKey } ?: list.firstOrNull()
+    }
+
+    val occurrence: Long? get() = occurrenceKey
+
+    fun delete(scope: EditScope) = viewModelScope.launch { events.delete(id, scope, occurrenceKey) }
+}
+
+data class EventForm(
+    val title: String = "",
+    val allDay: Boolean = false,
+    val startDate: LocalDate = LocalDate.now(),
+    val startTime: LocalTime = LocalTime.of(9, 0),
+    val endDate: LocalDate = LocalDate.now(),
+    val endTime: LocalTime = LocalTime.of(10, 0),
+    val zone: ZoneId = ZoneId.systemDefault(),
+    val recurrence: String? = null,
+    val reminders: List<Int> = emptyList(),
+    val mode: DeliveryMode? = null,
+    val location: String = "",
+    val color: String? = null,
+    val description: String = "",
+)
+
+data class EventEditorUiState(
+    val loading: Boolean = true,
+    val isNew: Boolean = true,
+    val recurringOccurrence: Boolean = false,
+    val form: EventForm = EventForm(),
+    val error: String? = null,
+    val saved: Boolean = false,
+)
+
+@HiltViewModel(assistedFactory = EventEditorViewModel.Factory::class)
+class EventEditorViewModel @AssistedInject constructor(
+    @Assisted private val key: EventEditorKey,
+    private val events: EventRepository,
+    private val settings: SettingsRepository,
+    private val clock: Clock,
+) : ViewModel() {
+    @AssistedFactory
+    interface Factory {
+        fun create(key: EventEditorKey): EventEditorViewModel
+    }
+
+    private val _state = MutableStateFlow(EventEditorUiState())
+    val state: StateFlow<EventEditorUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val zone = clock.zone()
+            val existing = key.id?.let { events.get(it) }
+            if (existing == null) {
+                val day = key.epochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(zone)
+                val start = key.startMinute?.let { LocalTime.of(it / 60, it % 60) }
+                    ?: LocalTime.now(zone).plusHours(1).withMinute(0).withSecond(0).withNano(0)
+                val end = start.plusHours(1)
+                val defaults = settings.current()
+                _state.value = EventEditorUiState(
+                    loading = false,
+                    form = EventForm(
+                        startDate = day, startTime = start, endDate = if (end < start) day.plusDays(1) else day, endTime = end, zone = zone,
+                        reminders = defaults.defaultReminderOffsets, mode = defaults.defaultDeliveryMode,
+                    ),
+                )
+                return@launch
+            }
+            val reminders = events.observeReminders(existing.id).first().mapNotNull { it.offsetMin }
+            val occ = key.occurrence
+            var s = existing.start?.withZoneSameInstant(zone)
+            var e = existing.end?.withZoneSameInstant(zone)
+            var sd = existing.startDate
+            var ed = existing.endDate
+            if (occ != null && existing.recurrence != null) {
+                // Edit the chosen occurrence's times; series-level shift is computed by the repository.
+                if (existing.allDay) {
+                    val span = (ed?.toEpochDay() ?: (sd!!.toEpochDay() + 1)) - sd!!.toEpochDay()
+                    sd = LocalDate.ofEpochDay(occ); ed = sd.plusDays(span)
+                } else if (s != null) {
+                    val len = java.time.Duration.between(s, e ?: s.plusHours(1))
+                    s = Instant.ofEpochMilli(occ).atZone(zone); e = s.plus(len)
+                }
+            }
+            _state.value = EventEditorUiState(
+                loading = false, isNew = false, recurringOccurrence = occ != null && existing.recurrence != null,
+                form = EventForm(
+                    title = existing.title, allDay = existing.allDay,
+                    startDate = sd ?: s!!.toLocalDate(), startTime = s?.toLocalTime() ?: LocalTime.of(9, 0),
+                    endDate = if (existing.allDay) (ed ?: sd!!.plusDays(1)).minusDays(1) else e?.toLocalDate() ?: s!!.toLocalDate(),
+                    endTime = e?.toLocalTime() ?: LocalTime.of(10, 0), zone = existing.zone, recurrence = existing.recurrence,
+                    reminders = reminders, mode = existing.deliveryMode, location = existing.location.orEmpty(),
+                    color = existing.color, description = existing.description.orEmpty(),
+                ),
+            )
+        }
+    }
+
+    fun update(change: (EventForm) -> EventForm) = _state.update { s ->
+        var f = change(s.form)
+        // Keep end after start (end auto +1 h when start moves past it).
+        val start = LocalDateTime.of(f.startDate, f.startTime)
+        val end = LocalDateTime.of(f.endDate, f.endTime)
+        if (f.allDay && f.endDate < f.startDate) f = f.copy(endDate = f.startDate)
+        if (!f.allDay && !end.isAfter(start)) start.plusHours(1).let { f = f.copy(endDate = it.toLocalDate(), endTime = it.toLocalTime()) }
+        s.copy(form = f, error = null)
+    }
+
+    fun save(scope: EditScope = EditScope.All) {
+        val f = _state.value.form
+        if (f.title.isBlank()) {
+            _state.update { it.copy(error = "Add a title") }
+            return
+        }
+        val draft = if (f.allDay) {
+            EventDraft(f.title, f.description, f.location, true, startDate = f.startDate, endDateExclusive = f.endDate.plusDays(1), recurrence = f.recurrence, color = f.color, deliveryMode = f.mode, reminderOffsetsMin = f.reminders)
+        } else {
+            EventDraft(
+                f.title, f.description, f.location, false, start = LocalDateTime.of(f.startDate, f.startTime).atZone(f.zone),
+                end = LocalDateTime.of(f.endDate, f.endTime).atZone(f.zone), recurrence = f.recurrence, color = f.color, deliveryMode = f.mode, reminderOffsetsMin = f.reminders,
+            )
+        }
+        viewModelScope.launch {
+            val id = key.id
+            if (id == null) events.create(draft) else events.update(id, draft, scope, key.occurrence)
+            _state.update { it.copy(saved = true) }
+        }
+    }
+}

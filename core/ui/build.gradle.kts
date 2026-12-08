@@ -7,5 +7,6 @@ android { namespace = "com.rajdeepbiswas.quire.core.ui" }
 dependencies {
     api(project(":core:designsystem"))
     api(project(":core:model"))
+    api(project(":core:domain"))
     implementation(libs.kotlinx.collections.immutable)
 }

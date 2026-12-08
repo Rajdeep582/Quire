@@ -9,7 +9,12 @@ interface Navigator {
     fun navigate(key: NavKey)
     fun switchTo(destination: TopLevel, key: NavKey = destination.root)
     fun back()
+
+    /** Opens the universal quick-capture sheet, optionally prefilled (docs/03-screens.md §15). */
+    fun capture(text: String = "", kind: CaptureKind = CaptureKind.Auto)
 }
+
+enum class CaptureKind { Auto, Task, Event, Note }
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No Navigator provided") }
 

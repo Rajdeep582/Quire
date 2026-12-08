@@ -4,4 +4,11 @@
     <string name="channel_alarms">Alarms</string>
     <string name="channel_daily_brief">Daily brief</string>
     <string name="channel_sync">Sync &amp; system</string>
+    <string name="action_done">Done</string>
+    <string name="action_snooze">Snooze</string>
+    <string name="action_snooze_15">Snooze 15 min</string>
+    <string name="action_snooze_60">Snooze 1 h</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="missed_alarm">Missed alarm</string>
+    <string name="brief_title">Your day · %1$s</string>
 </resources>

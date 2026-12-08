@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.rajdeepbiswas.quire.feature.tasks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +15,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,125 +40,249 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rajdeepbiswas.quire.core.designsystem.component.ButtonVariant
 import com.rajdeepbiswas.quire.core.designsystem.component.EmptyState
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireBottomSheet
-import com.rajdeepbiswas.quire.core.designsystem.component.QuireButton
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireChip
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireIconButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireSnackbarHost
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireTextField
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireTopBar
 import com.rajdeepbiswas.quire.core.designsystem.component.SectionHeader
+import com.rajdeepbiswas.quire.core.designsystem.component.SettingRow
 import com.rajdeepbiswas.quire.core.designsystem.component.SkeletonTaskRow
+import com.rajdeepbiswas.quire.core.designsystem.component.TaskMeta
 import com.rajdeepbiswas.quire.core.designsystem.component.TaskRow
 import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcons
+import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIconImage
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
+import com.rajdeepbiswas.quire.core.domain.TaskGroup
 import com.rajdeepbiswas.quire.core.model.Task
+import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
+import com.rajdeepbiswas.quire.core.navigation.TaskDetailKey
+import com.rajdeepbiswas.quire.core.ui.DatePickerSheet
+import com.rajdeepbiswas.quire.core.ui.Format
 import com.rajdeepbiswas.quire.core.ui.toUi
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
-fun TasksRoute(viewModel: TasksViewModel = hiltViewModel()) {
+fun TasksRoute(initialFilter: TaskFilter = TaskFilter.All, viewModel: TasksViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val deletedMsg = stringResource(R.string.tasks_deleted)
-    val completedMsg = stringResource(R.string.tasks_completed_snack)
     val undo = stringResource(R.string.tasks_undo)
+    LaunchedEffect(initialFilter) { viewModel.setFilter(initialFilter) }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             snackbar.currentSnackbarData?.dismiss()
             when (effect) {
-                is TasksEffect.Deleted ->
-                    if (snackbar.showSnackbar(deletedMsg, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                        viewModel.undoDelete(effect.id)
-                    }
-                is TasksEffect.Completed ->
-                    if (snackbar.showSnackbar(completedMsg, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                is TasksEffect.Deleted -> {
+                    val msg = if (effect.ids.size == 1) "Task deleted" else "${effect.ids.size} tasks deleted"
+                    if (snackbar.showSnackbar(msg, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) viewModel.undoDelete(effect.ids)
+                }
+                is TasksEffect.Completed -> {
+                    val msg = effect.rolledTo?.let { "Next: ${Format.day(it, state.today)}" } ?: "Task completed"
+                    if (snackbar.showSnackbar(msg, if (effect.rolledTo == null) undo else null, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                         viewModel.undoComplete(effect.id)
                     }
+                }
             }
         }
     }
     Box(Modifier.fillMaxSize()) {
-        TasksScreen(state, viewModel::add, viewModel::setDone, viewModel::rename, viewModel::delete)
+        TasksScreen(state, viewModel)
         QuireSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }
 }
 
+private fun TaskGroup.title() = when (this) {
+    TaskGroup.Overdue -> "Overdue"
+    TaskGroup.Today -> "Today"
+    TaskGroup.Upcoming -> "Next 7 days"
+    TaskGroup.Later -> "Later"
+    TaskGroup.Unscheduled -> "No date"
+    TaskGroup.Completed -> "Completed"
+}
+
 @Composable
-fun TasksScreen(
-    state: TasksUiState,
-    onAdd: (String) -> Unit,
-    onDone: (String, Boolean) -> Unit,
-    onRename: (String, String) -> Unit,
-    onDelete: (String) -> Unit,
-) {
+private fun TasksScreen(state: TasksUiState, vm: TasksViewModel) {
+    val navigator = LocalNavigator.current
     var input by rememberSaveable { mutableStateOf("") }
-    var editing by remember { mutableStateOf<Task?>(null) }
+    var rescheduling by remember { mutableStateOf<Task?>(null) }
+    var bulkDate by remember { mutableStateOf(false) }
+    var bulkMove by remember { mutableStateOf(false) }
+    var listPicker by remember { mutableStateOf(false) }
+    val selecting = state.selection.isNotEmpty()
     Column(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
-        QuireTopBar(stringResource(R.string.tasks_title), large = true)
-        QuireTextField(
-            value = input,
-            onValueChange = { input = it },
-            placeholder = stringResource(R.string.tasks_add_placeholder),
-            leadingIcon = QuireIcons.Add,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onImeAction = {
-                onAdd(input)
-                input = ""
-            },
-            modifier = Modifier.padding(horizontal = QuireTheme.spacing.screen, vertical = 8.dp),
-        )
+        if (selecting) {
+            QuireTopBar(
+                "${state.selection.size} selected",
+                navigation = { QuireIconButton(QuireIcons.Close, "Cancel selection", vm::clearSelection) },
+                actions = {
+                    QuireIconButton(QuireIcons.CircleCheck, "Complete", vm::completeSelected)
+                    QuireIconButton(QuireIcons.Calendar, "Set date", { bulkDate = true })
+                    QuireIconButton(QuireIcons.List, "Move to list", { bulkMove = true })
+                    QuireIconButton(QuireIcons.Delete, "Delete", vm::deleteSelected)
+                },
+            )
+        } else {
+            QuireTopBar(
+                stringResource(R.string.tasks_title),
+                subtitle = state.listId?.let { id -> state.lists.firstOrNull { it.id == id }?.name },
+                large = true,
+                actions = {
+                    QuireIconButton(QuireIcons.Filter, "Filter by list", { listPicker = true })
+                    QuireIconButton(
+                        if (state.sort == TaskSort.Time) QuireIcons.Clock else QuireIcons.Flag,
+                        "Sort by ${if (state.sort == TaskSort.Time) "priority" else "time"}",
+                        { vm.setSort(if (state.sort == TaskSort.Time) TaskSort.Priority else TaskSort.Time) },
+                    )
+                },
+            )
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = QuireTheme.spacing.screen, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TaskFilter.entries.forEach { f -> QuireChip(f.label, state.filter == f, { vm.setFilter(f) }) }
+        }
+        if (state.filter != TaskFilter.Completed) {
+            QuireTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = stringResource(R.string.tasks_add_placeholder) + " — try \"Pay rent every 5th 10am\"",
+                leadingIcon = QuireIcons.Add,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onImeAction = { vm.quickAdd(input); input = "" },
+                modifier = Modifier.padding(horizontal = QuireTheme.spacing.screen, vertical = 8.dp),
+            )
+        }
         when {
             state.loading -> repeat(4) { SkeletonTaskRow() }
-            state.open.isEmpty() && state.done.isEmpty() -> EmptyState(
+            state.sections.isEmpty() -> EmptyState(
                 icon = QuireIcons.Tasks,
-                title = stringResource(R.string.tasks_empty_title),
-                body = stringResource(R.string.tasks_empty_body),
+                title = when (state.filter) {
+                    TaskFilter.Today -> "Nothing due today"
+                    TaskFilter.Upcoming -> "Nothing coming up"
+                    TaskFilter.Unscheduled -> "Everything has a date"
+                    TaskFilter.Completed -> "No completed tasks yet"
+                    TaskFilter.All -> stringResource(R.string.tasks_empty_title)
+                },
+                body = if (state.filter == TaskFilter.All) stringResource(R.string.tasks_empty_body) else "Enjoy the calm.",
             )
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                if (state.open.isNotEmpty()) {
-                    item(key = "h-open") { SectionHeader(stringResource(R.string.tasks_open), count = state.open.size) }
-                    items(state.open, key = { it.id }) { task -> TaskItem(task, onDone) { editing = task } }
+                state.sections.forEach { (group, items) ->
+                    item(key = "h-$group") {
+                        SectionHeader(group.title(), count = items.size, tone = if (group == TaskGroup.Overdue) QuireTheme.colors.overdue else QuireTheme.colors.textSecondary)
+                    }
+                    items(items, key = { it.id }) { task ->
+                        SwipeableTask(
+                            task, state.today, group == TaskGroup.Overdue, task.id in state.selection,
+                            onDone = { vm.setDone(task.id, it) },
+                            onOpen = { if (selecting) vm.toggleSelect(task.id) else navigator.navigate(TaskDetailKey(task.id)) },
+                            onLongPress = { vm.toggleSelect(task.id) },
+                            onReschedule = { rescheduling = task },
+                        )
+                    }
                 }
-                if (state.done.isNotEmpty()) {
-                    item(key = "h-done") { SectionHeader(stringResource(R.string.tasks_completed), count = state.done.size) }
-                    items(state.done, key = { it.id }) { task -> TaskItem(task, onDone) { editing = task } }
-                }
-                item { Spacer(Modifier.height(80.dp)) }
+                item { Spacer(Modifier.height(96.dp)) }
             }
         }
     }
-    editing?.let { task ->
-        EditTaskSheet(
-            task = task,
-            onDismiss = { editing = null },
-            onSave = { onRename(task.id, it); editing = null },
-            onDelete = { onDelete(task.id); editing = null },
+    rescheduling?.let { t ->
+        DatePickerSheet(t.dueDate, state.today, { vm.reschedule(t.id, it); rescheduling = null }, { rescheduling = null })
+    }
+    if (bulkDate) DatePickerSheet(null, state.today, { vm.dateSelected(it); bulkDate = false }, { bulkDate = false })
+    if (bulkMove || listPicker) {
+        ListPickerSheet(
+            lists = state.lists.map { it.id to it.name },
+            selected = if (listPicker) state.listId else null,
+            noneLabel = if (listPicker) "All lists" else "No list",
+            onPick = { id -> if (bulkMove) vm.moveSelected(id) else vm.setList(id); bulkMove = false; listPicker = false },
+            onDismiss = { bulkMove = false; listPicker = false },
         )
     }
 }
 
 @Composable
-private fun TaskItem(task: Task, onDone: (String, Boolean) -> Unit, onClick: () -> Unit) {
-    TaskRow(
-        title = task.title,
-        done = task.isDone,
-        onDoneChange = { onDone(task.id, it) },
-        onClick = onClick,
-        priority = task.priority.toUi(),
-    )
+internal fun ListPickerSheet(
+    lists: List<Pair<String, String>>,
+    selected: String?,
+    noneLabel: String,
+    onPick: (String?) -> Unit,
+    onDismiss: () -> Unit,
+    onCreate: ((String) -> Unit)? = null,
+) {
+    var name by remember { mutableStateOf("") }
+    QuireBottomSheet(onDismiss) {
+        Text("Lists", style = QuireTheme.typography.titleMedium, color = QuireTheme.colors.textPrimary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        SettingRow(noneLabel, icon = QuireIcons.Inbox, onClick = { onPick(null) }, trailing = { if (selected == null) QuireIconImage(QuireIcons.Check, null, tint = QuireTheme.colors.accent) })
+        lists.forEach { (id, n) ->
+            SettingRow(n, icon = QuireIcons.List, onClick = { onPick(id) }, trailing = { if (selected == id) QuireIconImage(QuireIcons.Check, null, tint = QuireTheme.colors.accent) })
+        }
+        if (onCreate != null) {
+            QuireTextField(
+                name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), placeholder = "New list",
+                leadingIcon = QuireIcons.Add, onImeAction = { if (name.isNotBlank()) onCreate(name.trim()); name = "" },
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+    }
 }
 
 @Composable
-private fun EditTaskSheet(task: Task, onDismiss: () -> Unit, onSave: (String) -> Unit, onDelete: () -> Unit) {
-    var title by rememberSaveable(task.id) { mutableStateOf(task.title) }
-    QuireBottomSheet(onDismiss = onDismiss) {
-        Column(Modifier.padding(horizontal = QuireTheme.spacing.screen, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.tasks_edit_title), style = QuireTheme.typography.titleLarge, color = QuireTheme.colors.textPrimary)
-            QuireTextField(title, { title = it }, label = stringResource(R.string.tasks_field_title), singleLine = false)
-            Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                QuireButton(stringResource(R.string.tasks_delete), onDelete, variant = ButtonVariant.Ghost, leadingIcon = QuireIcons.Delete)
-                QuireButton(stringResource(R.string.tasks_save), { onSave(title) }, enabled = title.isNotBlank())
+private fun SwipeableTask(
+    task: Task,
+    today: LocalDate,
+    overdue: Boolean,
+    selected: Boolean,
+    onDone: (Boolean) -> Unit,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+    onReschedule: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val swipe = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        state = swipe,
+        backgroundContent = {
+            val toRight = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            Row(
+                Modifier.fillMaxSize().background(QuireTheme.colors.surface2).padding(horizontal = 24.dp),
+                horizontalArrangement = if (toRight) Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                QuireIconImage(if (toRight) QuireIcons.Check else QuireIcons.Calendar, null, tint = QuireTheme.colors.textSecondary)
+                Spacer(Modifier.padding(4.dp))
+                Text(if (toRight) (if (task.isDone) "Reopen" else "Complete") else "Reschedule", style = QuireTheme.typography.labelLarge, color = QuireTheme.colors.textSecondary)
             }
+        },
+        onDismiss = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> onDone(!task.isDone)
+                SwipeToDismissBoxValue.EndToStart -> onReschedule()
+                else -> Unit
+            }
+            scope.launch { swipe.reset() }
+        },
+    ) {
+        Box(Modifier.background(QuireTheme.colors.background)) {
+            TaskRow(
+                title = task.title,
+                done = task.isDone,
+                onDoneChange = onDone,
+                onClick = onOpen,
+                priority = task.priority.toUi(),
+                meta = TaskMeta(
+                    timeLabel = Format.due(task.dueDate, task.dueTime, today),
+                    listName = task.listName,
+                    repeats = task.recurrence != null,
+                    hasReminder = task.hasReminder,
+                    subtasks = if (task.subtaskTotal > 0) "${task.subtaskDone}/${task.subtaskTotal}" else null,
+                ),
+                overdue = overdue,
+                selected = selected,
+                onLongClick = onLongPress,
+            )
         }
     }
 }

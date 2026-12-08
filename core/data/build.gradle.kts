@@ -8,9 +8,11 @@ android { namespace = "com.rajdeepbiswas.quire.core.data" }
 dependencies {
     api(project(":core:common"))
     api(project(":core:model"))
+    api(project(":core:domain"))
     implementation(project(":core:database"))
     implementation(project(":core:datastore"))
     implementation(project(":core:network"))
+    api(project(":core:security"))
     api(project(":core:sync"))
     testImplementation(project(":core:testing"))
 }
