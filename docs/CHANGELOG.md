@@ -1,6 +1,15 @@
 # CHANGELOG
 
 ## [Unreleased]
+### Changed (owner feedback, 2026-12-09)
+- Create screen options are now a gallery of tappable tiles (icon, name, current value) instead of a list; each tile opens its own sheet. Task: Date, Time, Remind me, Repeat · Priority, List, Subtasks, Notes. Event: Starts, Ends, All day, Repeat, Remind me, Location · Colour, Description. Note: body, Pin, Checklist, Linked to.
+- New clock time picker everywhere a time is chosen (task, event, alarm, daily brief): large digits, AM / PM, draggable hand with snap + haptic ticks, hour → minute auto-advance, animated hand swing, minute ticks.
+- Depth: buttons, chips, segmented thumb, the + button and tiles sit on a soft shadow and sink slightly when pressed.
+- Swipe left/right between Home, Tasks, Calendar, Notes and Diary (quick slide; far jumps skip the pages between). The bottom-bar indicator pops in place on the current tab instead of travelling. Swiping is off inside detail screens; Calendar's own month swipe still works in its body.
+### Fixed
+- Quick date chips and priority chips could squeeze the last chip blank on narrow phones (now a scrolling row / wrapping rows); same for alarm weekdays, accent colours and onboarding reminder chips.
+- A late-night event defaulted to "Today 12:00 AM" (past); it now rolls to the next day.
+- Off-screen tabs pre-built for swiping could set the diary's screenshot block or catch Back; only the visible tab does now.
 ### Changed (owner feedback, 2026-12-08 evening)
 - One **Create** screen for every + button (Home, Tasks, Calendar, Notes, shortcuts, share): Task / Event / Note tabs, each with its full options.
   - Task: date (Today / Tomorrow / No date / picker), time, repeat, reminder offsets, delivery **Notification / Alarm / Both**, priority, list (pick or create), subtasks, notes.

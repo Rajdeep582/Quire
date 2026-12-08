@@ -53,7 +53,7 @@ fun QuireButton(
     val (bg, fg, border) = when (variant) {
         ButtonVariant.Primary -> Triple(c.inverseSurface, c.onInverseSurface, null)
         ButtonVariant.Secondary -> Triple(c.surface2, c.textPrimary, null)
-        ButtonVariant.Ghost -> Triple(Color.Transparent, c.textPrimary, BorderStroke(1.dp, c.outline))
+        ButtonVariant.Ghost -> Triple(c.background, c.textPrimary, BorderStroke(1.dp, c.outline))
         ButtonVariant.Destructive -> Triple(c.danger, c.onDanger, null)
     }
     val interaction = remember { MutableInteractionSource() }
@@ -65,6 +65,7 @@ fun QuireButton(
             .defaultMinSize(minWidth = 64.dp)
             .height(48.dp)
             .scale(scale)
+            .depth(QuireTheme.shapes.sm, if (variant == ButtonVariant.Ghost) Depth.Low else Depth.Raised, pressed, enabled)
             .clip(QuireTheme.shapes.sm)
             .background(if (enabled) bg else c.surface2)
             .then(if (border != null) Modifier.border(border, QuireTheme.shapes.sm) else Modifier)
@@ -125,14 +126,19 @@ fun QuickCaptureButton(
     label: String? = null,
 ) {
     val c = QuireTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, QuireTheme.motion.responsive(), label = "fabScale")
     Row(
         modifier = modifier
             .height(56.dp)
             .defaultMinSize(minWidth = 56.dp)
+            .scale(scale)
+            .depth(QuireTheme.shapes.lg, Depth.High, pressed)
             .clip(QuireTheme.shapes.lg)
             .background(c.inverseSurface)
             .focusRing(QuireTheme.shapes.lg)
-            .clickable(role = Role.Button, onClickLabel = "Quick capture", onClick = onClick)
+            .clickable(interaction, ripple(color = c.onInverseSurface), role = Role.Button, onClickLabel = "Quick capture", onClick = onClick)
             .padding(horizontal = if (label == null) 16.dp else 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),

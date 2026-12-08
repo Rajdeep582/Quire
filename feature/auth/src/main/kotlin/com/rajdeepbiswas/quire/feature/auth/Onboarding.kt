@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.auth
 
+import androidx.compose.foundation.layout.FlowRow
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -112,7 +113,7 @@ fun SetupRoute(viewModel: SetupViewModel = hiltViewModel(), checker: Reliability
                 Text("A few defaults", style = QuireTheme.typography.headlineLarge, color = QuireTheme.colors.textPrimary)
                 Text("You can change these any time in Settings.", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary)
                 Text("Remind me", style = QuireTheme.typography.labelLarge, color = QuireTheme.colors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 10, 30, 60).forEach { m -> QuireChip(Format.offset(m).removeSuffix(" before"), s.defaultReminderOffsets == listOf(m), { viewModel.update { it.copy(defaultReminderOffsets = listOf(m)) } }) }
                 }
                 Text("Deliver reminders as", style = QuireTheme.typography.labelLarge, color = QuireTheme.colors.textSecondary)

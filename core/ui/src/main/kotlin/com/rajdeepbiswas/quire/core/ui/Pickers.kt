@@ -34,7 +34,10 @@ import com.rajdeepbiswas.quire.core.designsystem.component.QuireButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireChip
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireSegmentedControl
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireTextField
-import com.rajdeepbiswas.quire.core.designsystem.component.QuireTimeInput
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireClockPicker
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.domain.RRule
 import com.rajdeepbiswas.quire.core.domain.Recurrence
@@ -90,18 +93,20 @@ fun DatePickerSheet(
 /** Time sheet: presets + keyboard time input. [onPick] null = no time (all-day). */
 @Composable
 fun TimePickerSheet(initial: LocalTime?, onPick: (LocalTime?) -> Unit, onDismiss: () -> Unit, allowClear: Boolean = true) {
-    val context = LocalContext.current
     val start = initial ?: LocalTime.of(9, 0)
-    val state = rememberTimePickerState(start.hour, start.minute, android.text.format.DateFormat.is24HourFormat(context))
+    var hour by remember { mutableStateOf(start.hour) }
+    var minute by remember { mutableStateOf(start.minute) }
     QuireBottomSheet(onDismiss) {
         SheetTitle("Time")
-        FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Morning" to LocalTime.of(9, 0), "Noon" to LocalTime.NOON, "Afternoon" to LocalTime.of(15, 0), "Evening" to LocalTime.of(18, 0), "Night" to LocalTime.of(21, 0))
-                .forEach { (label, t) -> QuireChip("$label · ${Format.time(t)}", initial == t, { onPick(t) }) }
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(listOf("Morning" to LocalTime.of(9, 0), "Noon" to LocalTime.NOON, "Afternoon" to LocalTime.of(15, 0), "Evening" to LocalTime.of(18, 0), "Night" to LocalTime.of(21, 0))) { (label, t) ->
+                QuireChip("$label · ${Format.time(t)}", hour == t.hour && minute == t.minute, { hour = t.hour; minute = t.minute })
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        QuireTimeInput(state, Modifier.align(Alignment.CenterHorizontally))
-        SheetActions(if (allowClear) ({ onPick(null) }) else null, "No time") { onPick(LocalTime.of(state.hour, state.minute)) }
+        Spacer(Modifier.height(8.dp))
+        QuireClockPicker(hour, minute, { h, m -> hour = h; minute = m })
+        Spacer(Modifier.height(8.dp))
+        SheetActions(if (allowClear) ({ onPick(null) }) else null, "No time") { onPick(LocalTime.of(hour, minute)) }
     }
 }
 

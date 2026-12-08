@@ -1,5 +1,14 @@
 package com.rajdeepbiswas.quire
 
+import com.rajdeepbiswas.quire.core.navigation.LocalTabActive
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -65,7 +74,6 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
     )
     var current by rememberSaveable { mutableStateOf(TopLevel.Home) }
     val activity = LocalActivity.current
-    val stack = stacks.getValue(current)
 
     val navigator = remember(stacks) {
         object : Navigator {
@@ -110,6 +118,28 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
         launch.value = null
     }
 
+    val pager = rememberPagerState(initialPage = current.ordinal) { TopLevel.entries.size }
+    val tabStates = rememberSaveableStateHolder()
+    var programmatic by remember { mutableStateOf(false) }
+    // Tab chosen (bar tap, link, shortcut) → slide there quickly. Far jumps skip the pages in between.
+    LaunchedEffect(current) {
+        val target = current.ordinal
+        if (pager.isScrollInProgress && pager.targetPage == target) return@LaunchedEffect
+        if (pager.currentPage == target && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
+        programmatic = true
+        try {
+            val from = pager.currentPage
+            if (kotlin.math.abs(target - from) > 1) pager.scrollToPage(if (target > from) target - 1 else target + 1)
+            pager.animateScrollToPage(target, animationSpec = tween(280, easing = FastOutSlowInEasing))
+        } finally {
+            programmatic = false
+        }
+    }
+    // Swiped to a tab → that tab becomes current once the slide settles (the bar indicator pops there, it doesn't travel).
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { page -> if (!programmatic) current = TopLevel.entries[page] }
+    }
+
     CompositionLocalProvider(LocalNavigator provides navigator) {
         // Screens use imePadding(); the bottom bar already sits under the keyboard, so tell them its
         // height is consumed — otherwise they leave a bar-sized blank gap above the keyboard.
@@ -120,22 +150,41 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                 Modifier.weight(1f).windowInsetsPadding(WindowInsets.statusBars)
                     .consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = barHeight)),
             ) {
-                NavDisplay(
-                    backStack = stack,
-                    onBack = navigator::back,
-                    entryDecorators = listOf(
-                        rememberSaveableStateHolderNavEntryDecorator(),
-                        rememberViewModelStoreNavEntryDecorator(),
-                    ),
-                    entryProvider = entryProvider {
-                        installers.forEach { it.install(this) }
-                    },
-                    // Stock-Android feel: quick cross-fade both ways, including predictive back (no shrinking card).
-                    transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
-                    popTransitionSpec = { fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(160)) },
-                    predictivePopTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
-                )
+                // Tabs slide sideways (swipe or tap); inside a tab, screens cross-fade.
+                HorizontalPager(
+                    state = pager,
+                    // Only swipe between tabs from a tab's main screen, never from a detail/editor.
+                    userScrollEnabled = stacks.getValue(current).size == 1,
+                    key = { it },
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    val tab = TopLevel.entries[page]
+                    // Off-screen neighbours (pre-built for swiping) must not catch Back or apply window flags.
+                    val active = tab == current
+                    val backOwner = rememberNavigationEventDispatcherOwner(enabled = active)
+                    tabStates.SaveableStateProvider(tab.name) {
+                        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner, LocalTabActive provides active) {
+                        NavDisplay(
+                            backStack = stacks.getValue(tab),
+                            onBack = navigator::back,
+                            entryDecorators = listOf(
+                                rememberSaveableStateHolderNavEntryDecorator(),
+                                rememberViewModelStoreNavEntryDecorator(),
+                            ),
+                            entryProvider = entryProvider {
+                                installers.forEach { it.install(this) }
+                            },
+                            // Stock-Android feel: quick cross-fade both ways, including predictive back (no shrinking card).
+                            transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
+                            popTransitionSpec = { fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(160)) },
+                            predictivePopTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+                        )
+                        }
+                    }
+                }
             }
+            // Back on another tab's main screen returns to Home.
+            BackHandler(enabled = current != TopLevel.Home && stacks.getValue(current).size == 1) { current = TopLevel.Home }
             QuireNavBar(
                 destinations = listOf(
                     NavDestination(stringResource(R.string.nav_home), QuireIcons.Home),

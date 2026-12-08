@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.designsystem.component
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -59,6 +60,7 @@ fun QuireTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     password: Boolean = false,
     onImeAction: (() -> Unit)? = null,
+    minLines: Int = 1,
 ) {
     val c = QuireTheme.colors
     val t = QuireTheme.typography
@@ -81,6 +83,7 @@ fun QuireTextField(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = singleLine,
+            minLines = if (singleLine) 1 else minLines,
             textStyle = t.bodyLarge.copy(color = if (enabled) c.textPrimary else c.textDisabled),
             cursorBrush = SolidColor(c.accent),
             interactionSource = interaction,
@@ -182,6 +185,7 @@ fun QuireSegmentedControl(
                 .offset(x = indicatorX)
                 .width(segment)
                 .fillMaxHeight()
+                .depth(RoundedSm, Depth.Low)
                 .clip(RoundedSm)
                 .background(c.background)
                 .border(1.dp, c.outline, RoundedSm),
@@ -226,14 +230,17 @@ fun QuireChip(
         selected -> c.onInverseSurface
         else -> c.textSecondary
     }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier
                 .height(34.dp)
+                .depth(QuireTheme.shapes.full, if (selected) Depth.Raised else Depth.Low, pressed, enabled)
                 .clip(QuireTheme.shapes.full)
                 .background(bg)
                 .border(1.dp, if (selected) bg else c.outline, QuireTheme.shapes.full)
-                .selectable(selected = selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+                .selectable(selected = selected, interactionSource = interaction, indication = androidx.compose.material3.ripple(), enabled = enabled, role = Role.Checkbox, onClick = onClick)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),

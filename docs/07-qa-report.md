@@ -111,3 +111,16 @@ Fixed during the run: settings rows squashed by inline segmented controls; week-
 | Diary: 5 characters → Create disabled; "sunny1" (6) accepted → recovery key | ✅ |
 | New account on a device that had another account's rows → rows cleared before first sync | ✅ (fixed in this run) |
 | Keyboard no longer leaves a blank band above it on Create / editors | ✅ (fixed in this run) |
+
+## 7. Emulator run 3 (2026-12-09, tiles / clock / swipe build)
+
+| Flow | Result |
+|---|---|
+| Create (Task) shows tiles; quick-date row scrolls, nothing clipped | ✅ |
+| Time tile → clock: tap hour, auto-switch to minutes, drag to 30, PM → "1:30 PM" on the tile | ✅ |
+| Remind tile → 10 min + Both → "10 min before · Alarm + notification" | ✅ |
+| Swipe Home → Tasks; tap Diary from Tasks (far jump); Back on Diary → Home | ✅ |
+| Notes tab: screenshot allowed (diary flag only when the diary is visible) | ✅ |
+| Tasks detail open, switch tab, Back → Home; Tasks still on the detail; swipe disabled on detail | ✅ |
+| Event at 00:03 defaults to 1:00–2:00 AM today | ✅ |
+| Note body field 5 lines tall, tiles for Pin / Checklist / Linked to | ✅ |

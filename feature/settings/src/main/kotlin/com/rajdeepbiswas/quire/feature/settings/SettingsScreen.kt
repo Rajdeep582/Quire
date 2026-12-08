@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.settings
 
+import androidx.compose.foundation.layout.FlowRow
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,7 +93,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 themes.indexOf(state.preferences.theme), { viewModel.setTheme(themes[it]) },
                 Modifier.fillMaxWidth().padding(horizontal = QuireTheme.spacing.screen, vertical = 8.dp),
             )
-            Row(Modifier.padding(horizontal = QuireTheme.spacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = QuireTheme.spacing.screen), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccentPreference.entries.forEach { a -> QuireChip(a.name, state.preferences.accent == a, { viewModel.setAccent(a) }) }
             }
 

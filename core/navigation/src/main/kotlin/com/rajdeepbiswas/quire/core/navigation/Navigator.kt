@@ -18,6 +18,12 @@ enum class CaptureKind { Auto, Task, Event, Note }
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No Navigator provided") }
 
+/**
+ * False while a tab is only composed off-screen (the tab pager pre-builds neighbours for swiping).
+ * Screens with window-level side effects (e.g. the diary's FLAG_SECURE) apply them only when true.
+ */
+val LocalTabActive = androidx.compose.runtime.compositionLocalOf { true }
+
 /** Each feature contributes its entries through a Hilt @IntoSet binding (ADR-0008). */
 fun interface EntryProviderInstaller {
     fun install(scope: EntryProviderScope<NavKey>)

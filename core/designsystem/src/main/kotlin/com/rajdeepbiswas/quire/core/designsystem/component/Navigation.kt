@@ -1,5 +1,9 @@
 package com.rajdeepbiswas.quire.core.designsystem.component
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +54,9 @@ fun QuireNavBar(
             destinations.forEachIndexed { i, d ->
                 val selected = i == selectedIndex
                 val fg by animateColorAsState(if (selected) c.textPrimary else c.textTertiary, QuireTheme.motion.standard(), label = "navFg")
-                val pill by animateColorAsState(if (selected) c.surface3 else c.background, QuireTheme.motion.standard(), label = "navPill")
+                // The indicator never travels between tabs: it pops up in place on the current one.
+                val pillScale by animateFloatAsState(if (selected) 1f else 0.4f, spring(dampingRatio = 0.55f, stiffness = 700f), label = "navPillScale")
+                val pillAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(if (selected) 140 else 90), label = "navPillAlpha")
                 Column(
                     Modifier
                         .weight(1f)
@@ -60,10 +66,16 @@ fun QuireNavBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Box(
-                        Modifier.width(52.dp).height(30.dp).clip(QuireTheme.shapes.full).background(pill),
-                        contentAlignment = Alignment.Center,
-                    ) { QuireIconImage(d.icon, null, tint = fg, size = 20.dp) }
+                    Box(Modifier.width(52.dp).height(30.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.matchParentSize()
+                                .graphicsLayer { scaleX = pillScale; scaleY = pillScale; alpha = pillAlpha }
+                                .depth(QuireTheme.shapes.full, Depth.Low, enabled = selected)
+                                .clip(QuireTheme.shapes.full)
+                                .background(c.surface3),
+                        )
+                        QuireIconImage(d.icon, null, tint = fg, size = 20.dp)
+                    }
                     Spacer(Modifier.height(3.dp))
                     Text(d.label, style = QuireTheme.typography.labelSmall, color = fg, maxLines = 1)
                 }

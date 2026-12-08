@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.alarms
 
+import androidx.compose.foundation.layout.FlowRow
 import android.app.Activity
 import android.content.Intent
 import android.media.RingtoneManager
@@ -50,7 +51,7 @@ import com.rajdeepbiswas.quire.core.designsystem.component.QuireIconButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireSegmentedControl
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireSwitch
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireTextField
-import com.rajdeepbiswas.quire.core.designsystem.component.QuireTimeInput
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireClockPicker
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireTopBar
 import com.rajdeepbiswas.quire.core.designsystem.component.SectionHeader
 import com.rajdeepbiswas.quire.core.designsystem.component.SettingRow
@@ -229,9 +230,9 @@ fun AlarmEditorRoute(viewModel: AlarmEditorViewModel) {
             },
         )
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            QuireTimeInput(time, Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+            QuireClockPicker(time.hour, time.minute, { h, m -> time.hour = h; time.minute = m }, Modifier.padding(vertical = 16.dp))
             SectionHeader("Repeat")
-            Row(Modifier.padding(horizontal = QuireTheme.spacing.screen), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.padding(horizontal = QuireTheme.spacing.screen), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DayOfWeek.entries.forEach { d ->
                     QuireChip(
                         d.getDisplayName(TextStyle.NARROW, Locale.getDefault()), d in a.days,

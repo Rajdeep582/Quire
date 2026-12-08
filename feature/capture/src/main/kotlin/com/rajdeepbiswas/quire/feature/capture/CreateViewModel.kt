@@ -114,8 +114,8 @@ class CreateViewModel @AssistedInject constructor(
                 today = today,
                 form = CreateForm(
                     type = type,
-                    date = date ?: if (type == CreateType.Event) today else null,
-                    time = start ?: if (type == CreateType.Event) nextHour() else null,
+                    date = if (type == CreateType.Event && start == null && (date == null || date == today)) eventSlot(date).toLocalDate() else date,
+                    time = start ?: if (type == CreateType.Event) eventSlot(date).toLocalTime() else null,
                     reminders = if (type == CreateType.Event || start != null) defaults.defaultReminderOffsets else emptyList(),
                     delivery = defaults.defaultDeliveryMode,
                 ).withEnd(),
@@ -130,7 +130,12 @@ class CreateViewModel @AssistedInject constructor(
     private var baseDate: LocalDate? = null
     private var baseTime: LocalTime? = null
 
-    private fun nextHour(): LocalTime = LocalTime.now(clock.zone()).plusHours(1).withMinute(0).withSecond(0).withNano(0)
+    /** Default event start: the next whole hour for today (rolling into tomorrow late at night), 9:00 AM on other days. */
+    private fun eventSlot(day: LocalDate?): LocalDateTime {
+        val now = LocalDateTime.now(clock.zone())
+        val next = now.plusHours(1).withMinute(0).withSecond(0).withNano(0)
+        return if (day == null || day == now.toLocalDate()) next else day.atTime(9, 0)
+    }
 
     private fun CreateForm.withEnd(): CreateForm {
         if (type != CreateType.Event) return this
@@ -143,8 +148,8 @@ class CreateViewModel @AssistedInject constructor(
 
     fun setType(t: CreateType) = edit {
         var f = it.copy(type = t)
+        if (t == CreateType.Event && f.time == null && !f.allDay) eventSlot(f.date).let { slot -> f = f.copy(date = if (f.date == null || f.date == _state.value.today) slot.toLocalDate() else f.date, time = slot.toLocalTime()) }
         if (t == CreateType.Event && f.date == null) f = f.copy(date = _state.value.today)
-        if (t == CreateType.Event && f.time == null && !f.allDay) f = f.copy(time = nextHour())
         if (t == CreateType.Event && f.reminders.isEmpty()) f = f.copy(reminders = listOf(10))
         f.withEnd()
     }
