@@ -20,7 +20,7 @@ object BackendConfig {
     }
 
     val url: String
-        get() = listOfNotNull(runtimeUrl, BuildConfig.SUPABASE_URL).firstOrNull(::isValidUrl)?.trimEnd('/') ?: PLACEHOLDER_URL
+        get() = listOfNotNull(runtimeUrl, BuildConfig.SUPABASE_URL).firstOrNull(::isValidUrl)?.let(::origin) ?: PLACEHOLDER_URL
 
     val key: String = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "not-configured" }
 
@@ -30,13 +30,16 @@ object BackendConfig {
 
     fun isValidUrl(value: String): Boolean {
         val v = value.trim()
-        return v.startsWith("https://") && "PASTE" !in v && v.length > "https://".length + 3 && ' ' !in v
+        return v.startsWith("https://") && "PASTE" !in v && ' ' !in v && runCatching { java.net.URI(v).host }.getOrNull()?.contains('.') == true
     }
+
+    /** Keeps scheme + host only, so a pasted ".../rest/v1/" API URL still works. */
+    fun origin(value: String): String = java.net.URI(value.trim()).let { "https://${it.host}" }
 
     /** Saves a Project URL entered in the app. The process must restart to rebuild the client. */
     fun saveUrl(context: Context, value: String): Boolean {
-        val v = value.trim().trimEnd('/')
-        if (!isValidUrl(v)) return false
+        if (!isValidUrl(value)) return false
+        val v = origin(value)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_URL, v).commit()
         runtimeUrl = v
         return true
