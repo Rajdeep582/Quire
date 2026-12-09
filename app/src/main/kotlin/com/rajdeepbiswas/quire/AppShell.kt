@@ -9,8 +9,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.AnimatedVisibility
 import com.rajdeepbiswas.quire.core.navigation.LocalTabActive
-import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.activity.compose.BackHandler
 
 import androidx.compose.runtime.snapshotFlow
@@ -193,9 +191,11 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     val tab = TopLevel.entries[page]
-                    // Off-screen neighbours (pre-built for swiping) must not catch Back or apply window flags.
+                    // Off-screen neighbours (pre-built for swiping) must not apply window flags. They can't catch
+                    // Back either: other tabs are kept at their root, where NavDisplay's back handler is off.
+                    // Don't provide a page-level LocalNavigationEventDispatcherOwner here: sheets and dialogs
+                    // open their own window and inherit locals, so their Back would go to the wrong dispatcher.
                     val active = tab == current
-                    val backOwner = rememberNavigationEventDispatcherOwner(enabled = active)
                     // Each screen gets fixed bottom space for its whole life: roots leave room for the bar,
                     // others for the gesture bar. Nothing re-lays out while a transition runs.
                     val stack = stacks.getValue(tab)
@@ -212,7 +212,7 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                         }
                     }
                     tabStates.SaveableStateProvider(tab.name) {
-                        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner, LocalTabActive provides active) {
+                        CompositionLocalProvider(LocalTabActive provides active) {
                             NavDisplay(
                                 backStack = stacks.getValue(tab),
                                 onBack = navigator::back,

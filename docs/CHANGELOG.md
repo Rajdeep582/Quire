@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 ### Navigation (owner feedback, 2026-12-09 evening)
+- Fixed: Android Back (button or gesture) did nothing on bottom sheets (time/clock, date, priority, list, reminders, repeat, settings sheets) and dialogs; only dragging the handle closed them. Back now closes the sheet first, then leaves the screen.
+- Fixed: "Notification" broke across two lines in the Notification / Alarm / Both control; segmented labels stay on one line and shrink slightly if needed.
+- Clock picker: the hand now follows the finger directly while dragging (no spring lag) and settles onto the value with a quicker spring.
 - Fixed: the + button sat under the bottom bar on Home, Tasks, Calendar and Notes (tab main screens lost their bar space; root check now uses the entry's real content key).
 - Account & Settings button in the same top-bar spot on every tab (Home, Tasks, Calendar, Notes, Diary) via shared `AccountButton` (core:ui).
 - Leaving a tab resets it to its main screen, so returning to Home (or any tab) never shows a stale Settings or detail screen.

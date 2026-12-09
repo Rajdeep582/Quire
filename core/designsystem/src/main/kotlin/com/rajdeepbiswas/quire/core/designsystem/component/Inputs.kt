@@ -41,6 +41,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcon
 import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIconImage
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
@@ -201,10 +205,16 @@ fun QuireSegmentedControl(
                         .selectable(selected = i == selectedIndex, role = Role.Tab, onClick = { onSelect(i) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    // Never wrap a label ("Notifica-tion"): keep one line and shrink a little if the segment is narrow.
+                    val style = QuireTheme.typography.labelLarge
+                    BasicText(
                         label,
-                        style = QuireTheme.typography.labelLarge,
-                        color = if (i == selectedIndex) c.textPrimary else c.textTertiary,
+                        Modifier.padding(horizontal = 4.dp),
+                        style = style.copy(color = if (i == selectedIndex) c.textPrimary else c.textTertiary),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
                     )
                 }
             }

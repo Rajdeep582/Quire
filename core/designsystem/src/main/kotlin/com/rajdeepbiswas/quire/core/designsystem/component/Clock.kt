@@ -122,10 +122,13 @@ private fun Dial(mode: ClockMode, hour: Int, minute: Int, onChange: (Int, Int) -
     val scope = rememberCoroutineScope()
     val target = if (mode == ClockMode.Hour) (hour % 12) * 30f else minute * 6f
     val angle = remember { Animatable(target) }
-    // Swing along the shortest way round (e.g. 55 → 00 goes forward, not all the way back).
-    LaunchedEffect(target) {
+    // While a finger is on the dial the hand tracks it directly (no spring lag); otherwise it swings
+    // to the value along the shortest way round (e.g. 55 → 00 goes forward, not all the way back).
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(target, dragging) {
+        if (dragging) return@LaunchedEffect
         val delta = ((target - angle.value) % 360f + 540f) % 360f - 180f
-        angle.animateTo(angle.value + delta, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+        angle.animateTo(angle.value + delta, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
     }
     val minuteness by animateFloatAsState(if (mode == ClockMode.Minute) 1f else 0f, tween(220), label = "dialMode")
     val current by rememberUpdatedState(Triple(hour, minute, mode))
@@ -140,6 +143,8 @@ private fun Dial(mode: ClockMode, hour: Int, minute: Int, onChange: (Int, Int) -
                     fun apply(p: Offset) {
                         val (h, m, md) = current
                         val deg = ((Math.toDegrees(atan2((p.x - size.width / 2f).toDouble(), (size.height / 2f - p.y).toDouble())) + 360) % 360).toFloat()
+                        val follow = angle.value + (((deg - angle.value) % 360f + 540f) % 360f - 180f)
+                        scope.launch { angle.snapTo(follow) }
                         if (md == ClockMode.Hour) {
                             val v = (deg / 30f).roundToInt() % 12
                             val nh = v + if (h >= 12) 12 else 0
@@ -151,13 +156,18 @@ private fun Dial(mode: ClockMode, hour: Int, minute: Int, onChange: (Int, Int) -
                     }
                     val down = awaitFirstDown()
                     down.consume()
-                    apply(down.position)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val ch = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!ch.pressed) { ch.consume(); break }
-                        apply(ch.position)
-                        ch.consume()
+                    dragging = true
+                    try {
+                        apply(down.position)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) { ch.consume(); break }
+                            apply(ch.position)
+                            ch.consume()
+                        }
+                    } finally {
+                        dragging = false
                     }
                     if (current.third == ClockMode.Hour) scope.launch { kotlinx.coroutines.delay(180); picked() }
                 }
