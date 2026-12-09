@@ -112,7 +112,7 @@ fun SearchRoute(viewModel: SearchViewModel = hiltViewModel()) {
                 items(state.recent) { r -> SettingRow(r, icon = QuireIcons.Clock, onClick = { viewModel.setQuery(r) }) }
                 item { SettingRow("Clear recent searches", icon = QuireIcons.Close, onClick = viewModel::clearRecent) }
             }
-            state.query.isBlank() -> EmptyState(QuireIcons.Search, "Search everything", "Tasks, events and notes. Diary entries too, while your diary is unlocked.")
+            state.query.isBlank() -> EmptyState(QuireIcons.Search, "Search everything", "Tasks, events, notes and diary entries.")
             state.searched && state.results.isEmpty() -> EmptyState(QuireIcons.Search, "No results", "Try a different word.")
             else -> LazyColumn {
                 SearchResult.Kind.entries.forEach { kind ->

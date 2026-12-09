@@ -35,6 +35,8 @@ RLS `user_id = auth.uid()` on all tables; table DML revoked from `authenticated`
 
 ## 5. Diary end-to-end encryption
 
+> **Currently OFF (owner decision 2026-12-09).** The diary is fully open: no passphrase, lock, screenshot block, encryption or account-recovery backup. Entries are stored as plain JSON (`key_version = 0`) and sync like other data. All code for §5 / §5a is kept, commented out, in `DiaryRepository`, `DiaryScreen`, `DiaryEntryScreen` and `DiaryViewModels`; backend `diary-escrow` is ready but not needed. Older encrypted entries (`key_version ≥ 1`) are left in the database and hidden while security is off. Re-enabling needs a step that encrypts the plain entries.
+
 ### Keys
 | Key | Generated | Stored | Purpose |
 |---|---|---|---|

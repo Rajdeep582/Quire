@@ -180,7 +180,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
         "export" -> QuireBottomSheet({ sheet = null }) {
             Text("Export my data", style = QuireTheme.typography.titleMedium, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             SettingRow(
-                "Include diary (decrypted)", subtitle = if (state.diaryUnlocked) "Anyone with the file can read it" else "Unlock your diary first to include it",
+                "Include diary", subtitle = if (state.diaryUnlocked) "Anyone with the file can read it" else "Unlock your diary first to include it",
                 icon = QuireIcons.Diary, trailing = { QuireSwitch(exportDiary && state.diaryUnlocked, { exportDiary = it }, enabled = state.diaryUnlocked) },
             )
             Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

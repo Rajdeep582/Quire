@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -96,20 +98,31 @@ class DiaryRepository @Inject constructor(
     /** Puts the key in the session and makes sure the account-recovery backup exists. */
     private suspend fun open(dek: ByteArray) {
         session.set(dek)
-        user.id()?.let { escrow.backUp(it, dek) }
+        // Account-recovery backup off while diary security is off:
+        // user.id()?.let { escrow.backUp(it, dek) }
     }
 
-    val lockState: Flow<DiaryLockState> = combine(dao.observeKeyring(), session.key) { ring, key ->
-        when {
-            ring == null || ring.wrappedDekPass == null -> DiaryLockState.NotSetUp
-            key == null -> DiaryLockState.Locked
-            else -> DiaryLockState.Unlocked
-        }
-    }
+    // ------------------------------------------------------------------------------------------
+    // DIARY SECURITY OFF (owner decision 2026-12-09): the diary is completely open — no passphrase,
+    // no lock, no encryption, no account-recovery backup. Entries are stored as plain JSON with
+    // key_version = 0. Every security path below is kept, commented out, to be switched back on later
+    // (see docs/04-security.md §5 / §5a and ADR-0003). Older encrypted entries (key_version ≥ 1)
+    // stay untouched in the database and are simply not shown while security is off.
+    // ------------------------------------------------------------------------------------------
 
-    val entries: Flow<List<DiaryEntry>> = combine(dao.observeAll(), session.key) { rows, key ->
-        if (key == null) emptyList() else rows.mapNotNull { it.decrypt(key) }
-    }
+    // val lockState: Flow<DiaryLockState> = combine(dao.observeKeyring(), session.key) { ring, key ->
+    //     when {
+    //         ring == null || ring.wrappedDekPass == null -> DiaryLockState.NotSetUp
+    //         key == null -> DiaryLockState.Locked
+    //         else -> DiaryLockState.Unlocked
+    //     }
+    // }
+    val lockState: Flow<DiaryLockState> = flowOf(DiaryLockState.Unlocked)
+
+    // val entries: Flow<List<DiaryEntry>> = combine(dao.observeAll(), session.key) { rows, key ->
+    //     if (key == null) emptyList() else rows.mapNotNull { it.decrypt(key) }
+    // }
+    val entries: Flow<List<DiaryEntry>> = dao.observeAll().map { rows -> rows.mapNotNull { it.readOpen() } }
 
     fun lock() = session.lock()
 
@@ -233,21 +246,24 @@ class DiaryRepository @Inject constructor(
 
     // Entries
     suspend fun get(id: String): DiaryEntry? {
-        val key = session.key.value ?: return null
-        return rows.getDiaryEntry(id)?.takeIf { it.deletedAt == null }?.decrypt(key)
+        // val key = session.key.value ?: return null
+        // return rows.getDiaryEntry(id)?.takeIf { it.deletedAt == null }?.decrypt(key)
+        return rows.getDiaryEntry(id)?.takeIf { it.deletedAt == null }?.readOpen()
     }
 
     suspend fun save(id: String?, date: LocalDate, payload: DiaryPayload): String = withContext(cpu) {
-        val key = session.key.value ?: error("Locked")
+        // val key = session.key.value ?: error("Locked")
         val now = clock.nowMillis()
         val before = id?.let { rows.getDiaryEntry(it) }
         val rowId = before?.id ?: Ids.newId(now)
-        val keyVersion = before?.keyVersion ?: (dao.keyring()?.keyVersion ?: 1)
+        // val keyVersion = before?.keyVersion ?: (dao.keyring()?.keyVersion ?: 1)
+        val keyVersion = PLAIN // security off: plain JSON
         val json = ModelJson.encodeToString(DiaryPayload.serializer(), payload.copy(words = countWords(payload.body)))
         writer.save(
             entryAdapter, before,
             DiaryEntryEntity(
-                id = rowId, entryDate = date.toStored(), ciphertext = DiaryCrypto.encryptEntry(key, rowId, keyVersion, json),
+                // id = rowId, entryDate = date.toStored(), ciphertext = DiaryCrypto.encryptEntry(key, rowId, keyVersion, json),
+                id = rowId, entryDate = date.toStored(), ciphertext = json,
                 keyVersion = keyVersion, revision = before?.revision ?: 1, conflictOf = before?.conflictOf,
                 createdAt = before?.createdAt ?: now, updatedAt = now,
             ),
@@ -267,7 +283,8 @@ class DiaryRepository @Inject constructor(
     }
 
     suspend fun search(query: String): List<DiaryEntry> {
-        if (session.key.value == null || query.isBlank()) return emptyList()
+        // if (session.key.value == null || query.isBlank()) return emptyList()
+        if (query.isBlank()) return emptyList()
         return entries.first().filter { it.title.contains(query, true) || it.body.contains(query, true) }
     }
 
@@ -283,9 +300,22 @@ class DiaryRepository @Inject constructor(
         )
     }.getOrNull()
 
+    /** Security-off reader: plain entries only (key_version = 0). */
+    private fun DiaryEntryEntity.readOpen(): DiaryEntry? = runCatching {
+        if (keyVersion != PLAIN) return null
+        val p = ModelJson.decodeFromString(DiaryPayload.serializer(), ciphertext)
+        DiaryEntry(
+            id = id, date = entryDate.toDate(), createdAt = Instant.ofEpochMilli(createdAt), updatedAt = Instant.ofEpochMilli(updatedAt),
+            title = p.title, body = p.body, font = p.font, fontSize = p.size, lineSpacing = p.spacing, mood = p.mood,
+            words = p.words, conflictOf = conflictOf,
+        )
+    }.getOrNull()
+
     private fun keyringId(userId: String) = UUID.nameUUIDFromBytes("quire-diary-keyring:$userId".toByteArray()).toString()
 
     companion object {
+        /** key_version marking an unencrypted entry (diary security off). */
+        const val PLAIN = 0
         fun countWords(text: String) = text.split(Regex("\\s+")).count { it.isNotBlank() }
     }
 }

@@ -69,7 +69,8 @@ class DiaryViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             ui.update { it.copy(deviceUnlockAvailable = diary.canUseDeviceUnlock(), deviceUnlockEnabled = diary.isDeviceUnlockEnabled()) }
-            if (diary.lockState.first() == DiaryLockState.NotSetUp) diary.refreshKeyring()
+            // Security off: no keyring to fetch.
+            // if (diary.lockState.first() == DiaryLockState.NotSetUp) diary.refreshKeyring()
         }
     }
 

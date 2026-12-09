@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## [Unreleased]
+### Changed (owner decision, 2026-12-09 12:21)
+- Diary security switched off: tapping Diary opens the journal directly. No passphrase, lock, fingerprint, recovery, screenshot block or encryption; entries saved as plain JSON (`key_version = 0`). All security code kept, commented out, for later.
 ### Changed (owner decision A, 2026-12-09)
 - Diary "Forgot passphrase?": confirm the Quire account password → diary opens → choose a new passphrase; entries stay. Backed by Edge Function `diary-escrow` + table `diary_escrow` (migration `20261209000003`).
 - Fingerprint unlock offered right after diary setup.

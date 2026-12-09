@@ -61,7 +61,7 @@ fun DiaryEntryRoute(viewModel: DiaryEntryViewModel) {
     val navigator = LocalNavigator.current
     var sheet by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    SecureWindow()
+    // SecureWindow() — diary security off (2026-12-09)
     LaunchedEffect(state.closed, state.locked) { if (state.closed || state.locked) navigator.back() }
     if (state.loading || state.locked) return
     val p = state.payload

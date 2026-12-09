@@ -70,9 +70,12 @@ internal fun fontOf(name: String) = DiaryFont.entries.firstOrNull { it.name == n
 @Composable
 fun DiaryRoute(viewModel: DiaryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SecureWindow()
+    // Diary security off (owner decision 2026-12-09) — screenshot block, setup, lock and recovery
+    // screens are kept below, commented out, for when security comes back.
+    // SecureWindow()
     Box(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
-        when {
+        DiaryHome(state, viewModel)
+        /* when {
             // Recovery key screen hidden (owner decision 2026-12-09); account recovery replaces it.
             // state.recoveryKey != null -> RecoveryKeyScreen(state.recoveryKey!!, viewModel::recoveryAcknowledged)
             state.lock == null -> Unit
@@ -81,7 +84,7 @@ fun DiaryRoute(viewModel: DiaryViewModel = hiltViewModel()) {
             state.lock == DiaryLockState.NotSetUp -> SetupFlow(state, viewModel)
             state.lock == DiaryLockState.Locked -> LockScreen(state, viewModel)
             else -> DiaryHome(state, viewModel)
-        }
+        } */
     }
 }
 
@@ -222,10 +225,11 @@ private fun DiaryHome(state: DiaryUiState, vm: DiaryViewModel) {
     Column(Modifier.fillMaxSize()) {
         QuireTopBar(
             stringResource(R.string.diary_title), large = true,
-            actions = {
-                QuireIconButton(QuireIcons.Settings, "Diary security", { security = true })
-                QuireIconButton(QuireIcons.Lock, "Lock diary", vm::lock)
-            },
+            // Security off: no security sheet or lock button for now.
+            // actions = {
+            //     QuireIconButton(QuireIcons.Settings, "Diary security", { security = true })
+            //     QuireIconButton(QuireIcons.Lock, "Lock diary", vm::lock)
+            // },
         )
         if (state.months.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = QuireTheme.spacing.screen, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
