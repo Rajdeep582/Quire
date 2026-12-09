@@ -61,7 +61,13 @@ flowchart TD
 ```
 - Unlock: biometric prompt → DeviceKEK unwraps DEK into memory; DEK zeroed on lock.
 - Auto-lock: on `ON_STOP` after grace (default 1 min, options: immediately / 1 / 5 / 15 min).
-- Lose passphrase **and** recovery key → diary unrecoverable (accepted, shown at setup).
+- ~~Lose passphrase **and** recovery key → diary unrecoverable.~~ Superseded 2026-12-09 by §5a.
+
+### 5a. Account recovery (owner decision 2026-12-09)
+- After any unlock the app sends the DEK once to Edge Function `diary-escrow` (`store`). The function encrypts it with a random per-user key (AES-256-GCM, aad = user id) into `public.diary_escrow` (RLS on, no policies; service role only; `on delete cascade` with the account).
+- Forgot passphrase → app re-signs in with the account password → `recover` returns the DEK only if the JWT `amr` shows a password/OTP sign-in in the last 10 minutes → app checks the key opens an entry → user sets a new passphrase (same DEK re-wrapped).
+- Fingerprint unlock is offered right after setup. Recovery-key screens are hidden (code kept, commented out); old recovery keys still unwrap.
+- **Trade-off accepted:** the diary is no longer zero-knowledge to whoever controls the Supabase project (service role + `diary_escrow`). Other users, the publishable key and the app API still cannot read it; at rest it stays ciphertext.
 
 ## 6. Local data at rest
 Android FBE for app storage. Field-level encryption for diary only (ADR-0003). No SQLCipher in V1.

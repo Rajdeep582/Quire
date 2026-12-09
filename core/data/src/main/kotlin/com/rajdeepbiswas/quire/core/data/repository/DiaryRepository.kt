@@ -39,6 +39,8 @@ import javax.inject.Singleton
 
 enum class DiaryLockState { NotSetUp, Locked, Unlocked }
 
+enum class RecoverResult { Success, WrongPassword, NoBackup, Failed }
+
 sealed interface DiaryUnlockResult {
     data object Success : DiaryUnlockResult
     data object WrongSecret : DiaryUnlockResult
@@ -88,7 +90,15 @@ class DiaryRepository @Inject constructor(
     private val engine: SyncEngine,
     private val clock: Clock,
     @Dispatcher(QuireDispatcher.Default) private val cpu: CoroutineDispatcher,
+    private val escrow: DiaryEscrow,
+    private val auth: com.rajdeepbiswas.quire.core.network.AuthDataSource,
 ) {
+    /** Puts the key in the session and makes sure the account-recovery backup exists. */
+    private suspend fun open(dek: ByteArray) {
+        session.set(dek)
+        user.id()?.let { escrow.backUp(it, dek) }
+    }
+
     val lockState: Flow<DiaryLockState> = combine(dao.observeKeyring(), session.key) { ring, key ->
         when {
             ring == null || ring.wrappedDekPass == null -> DiaryLockState.NotSetUp
@@ -134,7 +144,7 @@ class DiaryRepository @Inject constructor(
             ),
         )
         passphrase.fill(' ')
-        session.set(dek)
+        open(dek)
         DiaryCrypto.formatRecoveryKey(recovery)
     }
 
@@ -144,7 +154,7 @@ class DiaryRepository @Inject constructor(
         val kek = DiaryCrypto.passKek(passphrase, DiaryCrypto.unb64(ring.passSalt ?: ""), DiaryCrypto.KdfParams.decode(ring.kdfParams))
         passphrase.fill(' ')
         runCatching { DiaryCrypto.unwrap(kek, wrapped) }
-            .map { session.set(it); DiaryUnlockResult.Success }
+            .map { open(it); DiaryUnlockResult.Success }
             .getOrElse { DiaryUnlockResult.WrongSecret }
     }
 
@@ -152,7 +162,7 @@ class DiaryRepository @Inject constructor(
         val ring = dao.keyring() ?: return@withContext DiaryUnlockResult.NotSetUp
         val key = DiaryCrypto.parseRecoveryKey(text) ?: return@withContext DiaryUnlockResult.WrongSecret
         runCatching { DiaryCrypto.unwrap(DiaryCrypto.recoveryKek(key), ring.wrappedDekRecovery ?: "") }
-            .map { session.set(it); DiaryUnlockResult.Success }
+            .map { open(it); DiaryUnlockResult.Success }
             .getOrElse { DiaryUnlockResult.WrongSecret }
     }
 
@@ -192,8 +202,32 @@ class DiaryRepository @Inject constructor(
     suspend fun unlockCipher(): Cipher? = deviceKeys.decryptCipher()
     suspend fun completeDeviceUnlock(authorized: Cipher): DiaryUnlockResult {
         val dek = deviceKeys.readDek(authorized) ?: return DiaryUnlockResult.WrongSecret
-        session.set(dek)
+        open(dek)
         return DiaryUnlockResult.Success
+    }
+
+    /**
+     * Forgot passphrase: confirm the account password, fetch the backed-up key, check it really opens
+     * this diary, then unlock. The caller then asks for a new passphrase ([changePassphrase]).
+     */
+    suspend fun recoverWithAccount(password: CharArray): RecoverResult {
+        val email = auth.currentEmail() ?: return RecoverResult.Failed
+        val signIn = auth.signIn(email, String(password))
+        password.fill(' ')
+        if (signIn !is com.rajdeepbiswas.quire.core.model.AuthResult.Success) {
+            return if ((signIn as? com.rajdeepbiswas.quire.core.model.AuthResult.Failure)?.reason == com.rajdeepbiswas.quire.core.model.AuthFailure.InvalidCredentials) RecoverResult.WrongPassword else RecoverResult.Failed
+        }
+        return when (val r = escrow.recover()) {
+            is EscrowRecovery.Key -> withContext(cpu) {
+                val sample = dao.observeAll().first().firstOrNull()
+                if (sample != null && sample.decrypt(r.dek) == null) return@withContext RecoverResult.Failed
+                session.set(r.dek)
+                RecoverResult.Success
+            }
+            EscrowRecovery.NeedsPassword -> RecoverResult.WrongPassword
+            EscrowRecovery.NoBackup -> RecoverResult.NoBackup
+            EscrowRecovery.Offline -> RecoverResult.Failed
+        }
     }
     suspend fun disableDeviceUnlock() = deviceKeys.clear()
 
@@ -262,9 +296,10 @@ abstract class DiaryCleanupModule {
     @Binds @IntoSet abstract fun cleanup(impl: DiaryCleanup): SessionCleanup
 }
 
-class DiaryCleanup @Inject constructor(private val session: DiarySession, private val keys: DeviceKeyStore) : SessionCleanup {
+class DiaryCleanup @Inject constructor(private val session: DiarySession, private val keys: DeviceKeyStore, private val escrow: DiaryEscrow) : SessionCleanup {
     override suspend fun onSignOut() {
         session.lock()
         keys.clear()
+        escrow.clear()
     }
 }

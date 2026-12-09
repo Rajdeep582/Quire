@@ -6,6 +6,7 @@ import com.rajdeepbiswas.quire.core.common.Clock
 import com.rajdeepbiswas.quire.core.data.repository.DiaryLockState
 import com.rajdeepbiswas.quire.core.data.repository.DiaryRepository
 import com.rajdeepbiswas.quire.core.data.repository.DiaryUnlockResult
+import com.rajdeepbiswas.quire.core.data.repository.RecoverResult
 import com.rajdeepbiswas.quire.core.data.repository.PreferencesRepository
 import com.rajdeepbiswas.quire.core.model.DiaryEntry
 import com.rajdeepbiswas.quire.core.model.DiaryPayload
@@ -43,6 +44,10 @@ data class DiaryUiState(
     val deviceUnlockAvailable: Boolean = false,
     val deviceUnlockEnabled: Boolean = false,
     val prefs: UserPreferences = UserPreferences(),
+    /** Right after setup: offer fingerprint unlock (the simple way back in). */
+    val offerFingerprint: Boolean = false,
+    /** Unlocked through account recovery: a new passphrase must be chosen. */
+    val mustReset: Boolean = false,
 ) {
     val months: List<YearMonth> get() = entries.map { YearMonth.from(it.date) }.distinct().sortedDescending()
     val visible: List<DiaryEntry> get() = month?.let { m -> entries.filter { YearMonth.from(it.date) == m } } ?: entries
@@ -80,13 +85,30 @@ class DiaryViewModel @Inject constructor(
             if (diary.refreshKeyring()) {
                 ui.update { it.copy(error = "Your diary was already set up on another device. Unlock it with that passphrase.") }
             } else {
+                @Suppress("UNUSED_VARIABLE")
                 val key = diary.setUp(pass.toCharArray())
-                ui.update { it.copy(recoveryKey = key) }
+                // Owner decision 2026-12-09: no recovery key screen; forgotten passphrases are reset with the
+                // account password instead (DiaryRepository.recoverWithAccount). Kept for reference:
+                // ui.update { it.copy(recoveryKey = key) }
+                ui.update { it.copy(offerFingerprint = it.deviceUnlockAvailable && !it.deviceUnlockEnabled) }
             }
         }
     }
 
     fun recoveryAcknowledged() = ui.update { it.copy(recoveryKey = null) }
+    fun fingerprintOfferDone() = ui.update { it.copy(offerFingerprint = false) }
+
+    /** Forgot passphrase: confirm the Quire account password → diary opens → choose a new passphrase. */
+    fun recoverWithAccount(password: String) = busy {
+        when (diary.recoverWithAccount(password.toCharArray())) {
+            RecoverResult.Success -> ui.update { it.copy(mustReset = true) }
+            RecoverResult.WrongPassword -> ui.update { it.copy(error = "That's not your Quire account password") }
+            RecoverResult.NoBackup -> ui.update { it.copy(error = "No recovery backup yet for this diary. Unlock it once with your passphrase or fingerprint to create one.") }
+            RecoverResult.Failed -> ui.update { it.copy(error = "Couldn't reach Quire. Check your internet and try again.") }
+        }
+    }
+
+    fun resetPassphrase(pass: String, confirm: String) = changePassphrase(pass, confirm) { ui.update { it.copy(mustReset = false) } }
 
     fun unlock(pass: String) = busy {
         if (diary.unlockWithPassphrase(pass.toCharArray()) != DiaryUnlockResult.Success) ui.update { it.copy(error = "That passphrase didn't work") }

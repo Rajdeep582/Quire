@@ -1,6 +1,10 @@
 # CHANGELOG
 
 ## [Unreleased]
+### Changed (owner decision A, 2026-12-09)
+- Diary "Forgot passphrase?": confirm the Quire account password → diary opens → choose a new passphrase; entries stay. Backed by Edge Function `diary-escrow` + table `diary_escrow` (migration `20261209000003`).
+- Fingerprint unlock offered right after diary setup.
+- Recovery-key screens hidden (code kept, commented out).
 ### Changed (owner feedback, 2026-12-09)
 - Create screen options are now a gallery of tappable tiles (icon, name, current value) instead of a list; each tile opens its own sheet. Task: Date, Time, Remind me, Repeat · Priority, List, Subtasks, Notes. Event: Starts, Ends, All day, Repeat, Remind me, Location · Colour, Description. Note: body, Pin, Checklist, Linked to.
 - New clock time picker everywhere a time is chosen (task, event, alarm, daily brief): large digits, AM / PM, draggable hand with snap + haptic ticks, hour → minute auto-advance, animated hand swing, minute ticks.

@@ -3,15 +3,15 @@
 | Path | What |
 |---|---|
 | `supabase/migrations/` | Schema, RLS, `sync_push` / `sync_pull` RPCs, AI quota. Apply in order. |
-| `supabase/functions/` | Edge Functions: `ai-proxy` (optional AI), `delete-account` (in-app account deletion). |
+| `supabase/functions/` | Edge Functions: `ai-proxy` (optional AI), `delete-account` (in-app account deletion), `diary-escrow` (diary account recovery). |
 | `supabase/tests/` | Plain-SQL tests (merge rules, isolation, idempotency, AI quota). Throwaway Postgres only. |
 
 **Apply to your project:** Supabase Dashboard → **SQL Editor** → **New query** → paste each migration file in order → **Run**:
 1. `20261208000001_init.sql`
 2. `20261208000002_ai_quota.sql`
 
-**Edge Functions (optional — needed for AI features and "Delete account"):** Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor** → name `delete-account` → paste `functions/delete-account/index.ts` → Deploy. Repeat for `ai-proxy`. For AI also add the secret **GEMINI_API_KEY** (Edge Functions → Secrets; free key from aistudio.google.com, no card). Optional secret `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
-With the Supabase CLI instead: `supabase functions deploy ai-proxy delete-account --project-ref <ref>`.
+**Edge Functions (optional — needed for AI features and "Delete account"):** Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor** → name `delete-account` → paste `functions/delete-account/index.ts` → Deploy. Repeat for `ai-proxy` and `diary-escrow` (diary "Forgot passphrase?"; needs migration `20261209000003_diary_escrow.sql` run in the SQL editor first). For AI also add the secret **GEMINI_API_KEY** (Edge Functions → Secrets; free key from aistudio.google.com, no card). Optional secret `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+With the Supabase CLI instead: `supabase functions deploy ai-proxy delete-account diary-escrow --project-ref <ref>`.
 
 **Run tests locally (any Postgres 15+):**
 ```

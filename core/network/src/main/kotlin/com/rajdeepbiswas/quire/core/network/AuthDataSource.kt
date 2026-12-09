@@ -42,6 +42,9 @@ class AuthDataSource @Inject constructor(private val client: SupabaseClient) {
         AuthResult.Success
     }
 
+    /** Email of the signed-in account (used to re-confirm the account password). */
+    fun currentEmail(): String? = client.auth.currentUserOrNull()?.email
+
     suspend fun signUp(email: String, password: String): AuthResult = guard {
         client.auth.signUpWith(Email) {
             this.email = email

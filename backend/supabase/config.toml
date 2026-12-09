@@ -4,3 +4,6 @@ verify_jwt = true
 
 [functions.delete-account]
 verify_jwt = true
+
+[functions.diary-escrow]
+verify_jwt = true

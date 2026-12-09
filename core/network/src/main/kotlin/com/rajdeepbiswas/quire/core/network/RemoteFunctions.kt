@@ -29,4 +29,23 @@ class RemoteFunctions @Inject constructor(private val client: SupabaseClient) {
         if (!response.status.isSuccess()) return null
         Json.parseToJsonElement(response.bodyAsText()).jsonObject
     }.getOrNull()
+
+    /** Like [invoke] but keeps the HTTP status (0 = network/other failure) so callers can explain errors. */
+    suspend fun call(name: String, body: JsonObject): Pair<Int, JsonObject?> {
+        if (!BackendConfig.isConfigured) return 0 to null
+        return try {
+            val response = client.functions.invoke(name) {
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+            val json = runCatching { Json.parseToJsonElement(response.bodyAsText()).jsonObject }.getOrNull()
+            response.status.value to json
+        } catch (e: io.github.jan.supabase.exceptions.RestException) {
+            e.statusCode to null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            0 to null
+        }
+    }
 }

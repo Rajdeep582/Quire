@@ -24,3 +24,7 @@ Lose passphrase **and** recovery key = diary unrecoverable (accepted by default;
 | Argon2id | Bouncy Castle `bcprov-jdk18on` 1.87, m = 64 MiB, t = 3, p = 1 (params stored per keyring for future tuning) |
 | Recovery key | 128-bit, shown once as 26 Base32 chars in groups of 4; KEK = HKDF-SHA256 |
 | Device unlock | Keystore AES-GCM key, `setUserAuthenticationParameters(0, BIOMETRIC_STRONG or DEVICE_CREDENTIAL)`, invalidated on enrolment change; only offered when the device has a screen lock |
+
+
+## Amendment 2 (2026-12-09): account recovery
+Owner asked that a forgotten passphrase never loses entries. Decision: server-side escrow of the DEK via Edge Function `diary-escrow`, released only after a fresh account-password sign-in (JWT `amr` ≤ 10 min). Recovery-key UI hidden (code kept). Consequence: project owner could technically decrypt diaries; accepted for a personal app. See docs/04-security.md §5a.

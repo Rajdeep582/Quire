@@ -73,8 +73,11 @@ fun DiaryRoute(viewModel: DiaryViewModel = hiltViewModel()) {
     SecureWindow()
     Box(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
         when {
-            state.recoveryKey != null -> RecoveryKeyScreen(state.recoveryKey!!, viewModel::recoveryAcknowledged)
+            // Recovery key screen hidden (owner decision 2026-12-09); account recovery replaces it.
+            // state.recoveryKey != null -> RecoveryKeyScreen(state.recoveryKey!!, viewModel::recoveryAcknowledged)
             state.lock == null -> Unit
+            state.lock == DiaryLockState.Unlocked && state.mustReset -> ResetPassphraseScreen(state, viewModel)
+            state.lock == DiaryLockState.Unlocked && state.offerFingerprint -> FingerprintOffer(state, viewModel)
             state.lock == DiaryLockState.NotSetUp -> SetupFlow(state, viewModel)
             state.lock == DiaryLockState.Locked -> LockScreen(state, viewModel)
             else -> DiaryHome(state, viewModel)
@@ -93,7 +96,7 @@ private fun SetupFlow(state: DiaryUiState, vm: DiaryViewModel) {
         if (step == 0) {
             Text("A diary only you can read", style = QuireTheme.typography.headlineLarge, color = QuireTheme.colors.textPrimary)
             Text(
-                "Entries are encrypted on this phone before they're backed up. The cloud only ever stores scrambled text — not even the app's server can read it.\n\nYou'll choose a passphrase and get a recovery key. If you lose both, your diary can't be recovered by anyone.",
+                "Entries are locked with a passphrase you choose and backed up as scrambled text.\n\nForgot it later? Unlock with your fingerprint, or confirm your Quire account password and pick a new one — your entries stay.",
                 style = QuireTheme.typography.bodyLarge, color = QuireTheme.colors.textSecondary,
             )
             QuireButton("Choose a passphrase", { step = 1 }, Modifier.fillMaxWidth())
@@ -108,6 +111,7 @@ private fun SetupFlow(state: DiaryUiState, vm: DiaryViewModel) {
     }
 }
 
+@Suppress("unused") // Hidden since 2026-12-09 (account recovery); kept so it can come back.
 @Composable
 private fun RecoveryKeyScreen(key: String, onDone: () -> Unit) {
     var saved by remember { mutableStateOf(false) }
@@ -134,6 +138,8 @@ private fun LockScreen(state: DiaryUiState, vm: DiaryViewModel) {
     val scope = rememberCoroutineScope()
     var pass by remember { mutableStateOf("") }
     var useRecovery by remember { mutableStateOf(false) }
+    var forgot by remember { mutableStateOf(false) }
+    var account by remember { mutableStateOf("") }
     var bioError by remember { mutableStateOf<String?>(null) }
     fun bio() = scope.launch {
         val cipher = vm.unlockCipher() ?: return@launch
@@ -149,14 +155,63 @@ private fun LockScreen(state: DiaryUiState, vm: DiaryViewModel) {
         Text("Your diary is locked", style = QuireTheme.typography.headlineMedium, color = QuireTheme.colors.textPrimary)
         if (state.deviceUnlockEnabled) QuireButton("Unlock with fingerprint or PIN", { bio() }, Modifier.fillMaxWidth(), leadingIcon = QuireIcons.Fingerprint)
         bioError?.let { Text(it, style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.overdue) }
-        QuireTextField(
-            pass, { pass = it; vm.clearError() }, Modifier.fillMaxWidth(), label = if (useRecovery) "Recovery key" else "Passphrase",
-            password = !useRecovery, errorText = state.error,
-            onImeAction = { if (useRecovery) vm.unlockWithRecovery(pass) else vm.unlock(pass) },
-        )
-        QuireButton("Unlock", { if (useRecovery) vm.unlockWithRecovery(pass) else vm.unlock(pass) }, Modifier.fillMaxWidth(), enabled = pass.isNotBlank(), loading = state.busy)
-        QuireButton(if (useRecovery) "Use passphrase" else "Forgot passphrase? Use recovery key", { useRecovery = !useRecovery; pass = ""; vm.clearError() }, variant = ButtonVariant.Ghost)
-        if (useRecovery) Text("After unlocking with the recovery key, set a new passphrase in diary security.", style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.textTertiary, textAlign = TextAlign.Center)
+        if (forgot) {
+            // Account recovery (owner decision 2026-12-09): confirm the Quire account password, then pick a new passphrase.
+            Text("Forgot your passphrase?", style = QuireTheme.typography.titleMedium, color = QuireTheme.colors.textPrimary)
+            Text("Confirm your Quire account password. Your entries stay; you'll choose a new passphrase next.", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary, textAlign = TextAlign.Center)
+            QuireTextField(account, { account = it; vm.clearError() }, Modifier.fillMaxWidth(), label = "Account password", password = true, errorText = state.error, onImeAction = { vm.recoverWithAccount(account) })
+            QuireButton("Continue", { vm.recoverWithAccount(account) }, Modifier.fillMaxWidth(), enabled = account.isNotBlank(), loading = state.busy)
+            QuireButton("Back to passphrase", { forgot = false; account = ""; vm.clearError() }, variant = ButtonVariant.Ghost)
+        } else {
+            QuireTextField(
+                pass, { pass = it; vm.clearError() }, Modifier.fillMaxWidth(), label = if (useRecovery) "Recovery key" else "Passphrase",
+                password = !useRecovery, errorText = state.error,
+                onImeAction = { if (useRecovery) vm.unlockWithRecovery(pass) else vm.unlock(pass) },
+            )
+            QuireButton("Unlock", { if (useRecovery) vm.unlockWithRecovery(pass) else vm.unlock(pass) }, Modifier.fillMaxWidth(), enabled = pass.isNotBlank(), loading = state.busy)
+            QuireButton("Forgot passphrase?", { forgot = true; pass = ""; vm.clearError() }, variant = ButtonVariant.Ghost)
+            // Recovery-key unlock hidden (2026-12-09); older diaries' keys still work in code via vm.unlockWithRecovery.
+            // QuireButton(if (useRecovery) "Use passphrase" else "Forgot passphrase? Use recovery key", { useRecovery = !useRecovery; pass = ""; vm.clearError() }, variant = ButtonVariant.Ghost)
+        }
+    }
+}
+
+/** After account recovery: pick a new passphrase before reading. */
+@Composable
+private fun ResetPassphraseScreen(state: DiaryUiState, vm: DiaryViewModel) {
+    var pass by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(QuireTheme.spacing.screen), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Spacer(Modifier.height(24.dp))
+        QuireIconImage(QuireIcons.Lock, null, tint = QuireTheme.colors.accent, size = 32.dp)
+        Text("Choose a new passphrase", style = QuireTheme.typography.headlineLarge, color = QuireTheme.colors.textPrimary)
+        Text("Your diary is back. Pick something you'll remember — 6 to 25 characters.", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary)
+        QuireTextField(pass, { pass = it.take(PASS_RANGE.last); vm.clearError() }, Modifier.fillMaxWidth(), label = "New passphrase", password = true, supportingText = "${pass.length} / ${PASS_RANGE.last}")
+        QuireTextField(confirm, { confirm = it.take(PASS_RANGE.last); vm.clearError() }, Modifier.fillMaxWidth(), label = "Confirm", password = true, errorText = state.error, onImeAction = { vm.resetPassphrase(pass, confirm) })
+        QuireButton("Save passphrase", { vm.resetPassphrase(pass, confirm) }, Modifier.fillMaxWidth(), enabled = pass.length >= PASS_RANGE.first && confirm.isNotEmpty(), loading = state.busy)
+    }
+}
+
+/** Right after setup: the easy way back in next time. */
+@Composable
+private fun FingerprintOffer(state: DiaryUiState, vm: DiaryViewModel) {
+    val activity = LocalActivity.current as? FragmentActivity
+    var err by remember { mutableStateOf<String?>(null) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(QuireTheme.spacing.screen),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Spacer(Modifier.height(64.dp))
+        QuireIconImage(QuireIcons.Fingerprint, null, tint = QuireTheme.colors.accent, size = 48.dp)
+        Text("Unlock with your fingerprint?", style = QuireTheme.typography.headlineMedium, color = QuireTheme.colors.textPrimary, textAlign = TextAlign.Center)
+        Text("Open your diary with a touch on this phone. Your passphrase still works too.", style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary, textAlign = TextAlign.Center)
+        err?.let { Text(it, style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.overdue) }
+        QuireButton("Turn on", {
+            val cipher = vm.enableCipher()
+            if (cipher == null) err = "Couldn't create a secure key on this device"
+            else activity?.authenticate(cipher, "Enable quick unlock", "Confirm it's you", { c -> vm.completeEnable(c); vm.fingerprintOfferDone() }) { err = it }
+        }, Modifier.fillMaxWidth(), leadingIcon = QuireIcons.Fingerprint, loading = state.busy)
+        QuireButton("Not now", vm::fingerprintOfferDone, Modifier.fillMaxWidth(), variant = ButtonVariant.Ghost)
     }
 }
 
@@ -257,7 +312,9 @@ private fun SecuritySheet(state: DiaryUiState, vm: DiaryViewModel, onDismiss: ()
         } else {
             SettingRow("Change passphrase", icon = QuireIcons.Edit, onClick = { changing = true })
         }
-        SettingRow("New recovery key", subtitle = "The old key stops working", icon = QuireIcons.Sync, onClick = { vm.regenerateRecovery(); onDismiss() })
+        SettingRow("Forgot passphrase?", subtitle = "Your Quire account password can reset it — entries stay", icon = QuireIcons.Lock)
+        // Recovery key hidden since 2026-12-09 (account recovery replaces it):
+        // SettingRow("New recovery key", subtitle = "The old key stops working", icon = QuireIcons.Sync, onClick = { vm.regenerateRecovery(); onDismiss() })
         err?.let { Text(it, color = QuireTheme.colors.overdue, style = QuireTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp)) }
         Spacer(Modifier.height(32.dp))
     }
