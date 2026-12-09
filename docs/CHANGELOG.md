@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Navigation (owner feedback, 2026-12-09 evening)
+- Fixed: the + button sat under the bottom bar on Home, Tasks, Calendar and Notes (tab main screens lost their bar space; root check now uses the entry's real content key).
 - Account & Settings button in the same top-bar spot on every tab (Home, Tasks, Calendar, Notes, Diary) via shared `AccountButton` (core:ui).
 - Leaving a tab resets it to its main screen, so returning to Home (or any tab) never shows a stale Settings or detail screen.
 - Bottom bar shows only on a tab's main screen; Settings, details, editors and Search are full-screen; Back returns to the tab's main screen, Back on another tab's main screen goes Home, Back on Home exits.

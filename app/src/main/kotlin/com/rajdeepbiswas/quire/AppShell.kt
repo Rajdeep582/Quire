@@ -199,9 +199,12 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                     // Each screen gets fixed bottom space for its whole life: roots leave room for the bar,
                     // others for the gesture bar. Nothing re-lays out while a transition runs.
                     val stack = stacks.getValue(tab)
-                    val insets = remember(stack, barSpace) {
+                    val provider = remember(installers) { entryProvider<NavKey> { installers.forEach { it.install(this) } } }
+                    val insets = remember(stack, barSpace, provider) {
                         NavEntryDecorator<NavKey>(onPop = {}) { entry ->
-                            val root = entry.contentKey.toString() == stack.firstOrNull()?.toString()
+                            // Root test by content key as the provider builds it (not key.toString(), which
+                            // never matched and left tab roots without their bar inset: + sat under the bar).
+                            val root = stack.firstOrNull()?.let { provider(it).contentKey == entry.contentKey } == true
                             Box(
                                 if (root) Modifier.fillMaxSize().padding(bottom = barSpace).consumeWindowInsets(PaddingValues(bottom = barSpace))
                                 else Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars),
@@ -218,9 +221,7 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                                     rememberViewModelStoreNavEntryDecorator(),
                                     insets,
                                 ),
-                                entryProvider = entryProvider {
-                                    installers.forEach { it.install(this) }
-                                },
+                                entryProvider = provider,
                                 transitionSpec = { Motion.forward },
                                 popTransitionSpec = { Motion.backward },
                                 predictivePopTransitionSpec = { Motion.predictiveBack },
