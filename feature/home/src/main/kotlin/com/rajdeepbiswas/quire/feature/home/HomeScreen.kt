@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.home
 
+import com.rajdeepbiswas.quire.core.ui.AccountButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,6 @@ import com.rajdeepbiswas.quire.core.navigation.EventDetailKey
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
 import com.rajdeepbiswas.quire.core.navigation.Navigator
 import com.rajdeepbiswas.quire.core.navigation.SearchKey
-import com.rajdeepbiswas.quire.core.navigation.SettingsKey
 import com.rajdeepbiswas.quire.core.navigation.TaskDetailKey
 import com.rajdeepbiswas.quire.core.navigation.TasksKey
 import com.rajdeepbiswas.quire.core.navigation.TopLevel
@@ -83,7 +83,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
                     actions = {
                         QuireIconButton(QuireIcons.Search, "Search", { navigator.navigate(SearchKey) })
                         QuireIconButton(QuireIcons.Alarm, "Alarms", { navigator.navigate(AlarmsKey) })
-                        QuireIconButton(QuireIcons.Account, stringResource(R.string.home_account), { navigator.navigate(SettingsKey) })
+                        AccountButton()
                     },
                 )
                 val start = state.today.minusDays(3)

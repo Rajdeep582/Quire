@@ -8,5 +8,6 @@ dependencies {
     api(project(":core:designsystem"))
     api(project(":core:model"))
     api(project(":core:domain"))
+    implementation(project(":core:navigation"))
     implementation(libs.kotlinx.collections.immutable)
 }

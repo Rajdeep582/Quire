@@ -59,7 +59,6 @@ import com.rajdeepbiswas.quire.core.model.SyncState
 import com.rajdeepbiswas.quire.core.model.ThemePreference
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
 import com.rajdeepbiswas.quire.core.navigation.ReliabilityKey
-import com.rajdeepbiswas.quire.core.navigation.TopLevel
 import com.rajdeepbiswas.quire.core.notifications.ReliabilityChecker
 import com.rajdeepbiswas.quire.core.ui.Format
 import com.rajdeepbiswas.quire.core.ui.DeliveryPicker
@@ -118,7 +117,11 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             SectionHeader("Notifications")
             SettingRow(
                 "Reliability check", icon = if (state.reliabilityIssues > 0) QuireIcons.Warning else QuireIcons.CircleCheck,
-                subtitle = if (state.reliabilityIssues > 0) "${state.reliabilityIssues} item(s) may delay reminders" else "Reminders and alarms will arrive on time",
+                subtitle = when (state.reliabilityIssues) {
+                    0 -> "Reminders and alarms will arrive on time"
+                    1 -> "1 setting may delay reminders"
+                    else -> "${state.reliabilityIssues} settings may delay reminders"
+                },
                 onClick = { navigator.navigate(ReliabilityKey) },
             )
             SettingRow(
@@ -127,9 +130,11 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 trailing = { QuireSwitch(s.briefTime != null, { on -> viewModel.updateSynced { it.copy(briefTime = if (on) LocalTime.of(7, 30) else null) } }) },
             )
 
-            QuireDivider(Modifier.padding(top = 8.dp))
-            SectionHeader("Diary")
-            SettingRow("Diary security", icon = QuireIcons.Lock, subtitle = "Passphrase, fingerprint unlock, auto-lock, recovery key", onClick = { navigator.switchTo(TopLevel.Diary) })
+            // Diary section hidden while diary security is off (owner decision 2026-12-09):
+            // QuireDivider(Modifier.padding(top = 8.dp))
+            // SectionHeader("Diary")
+            // Diary security is switched off for now (owner decision 2026-12-09); row returns with it.
+            // SettingRow("Diary security", icon = QuireIcons.Lock, subtitle = "Passphrase, fingerprint unlock, auto-lock, recovery key", onClick = { navigator.switchTo(TopLevel.Diary) })
 
             QuireDivider(Modifier.padding(top = 8.dp))
             SectionHeader("AI (optional)")

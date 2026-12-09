@@ -1,20 +1,28 @@
 package com.rajdeepbiswas.quire
 
+import androidx.navigation3.runtime.NavEntryDecorator
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
 import com.rajdeepbiswas.quire.core.navigation.LocalTabActive
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
+
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.onSizeChanged
+
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -24,7 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,8 +68,13 @@ import com.rajdeepbiswas.quire.core.navigation.CreateKey
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Signed-in shell: bottom bar + one Nav3 back stack per tab (state kept when switching tabs).
- * Back on a tab root returns to Home; back on Home leaves the app (predictive back via NavDisplay).
+ * Signed-in shell (navigation model, owner request 2026-12-09):
+ * - Five tabs, one back stack each; swipe or tap to move between them (tabs slide, bar indicator pops).
+ * - The bar shows only on a tab's main screen. Anything opened from it (detail, editor, Search,
+ *   Settings…) is full-screen and fades through; Back returns to that tab's main screen.
+ * - Leaving a tab resets it, so coming back always lands on its main screen (never a stale Settings).
+ * - Account & Settings sits in the same top-bar spot on every tab (core:ui AccountButton).
+ * - Back on another tab's main screen goes Home; Back on Home leaves the app.
  */
 @Composable
 fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<Launch?>) {
@@ -88,13 +101,23 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
             }
 
             override fun navigate(key: NavKey) {
-                stacks.getValue(current).add(key)
+                val s = stacks.getValue(current)
+                if (s.lastOrNull() != key) s.add(key) // a double tap must not stack the same screen twice
             }
 
             override fun switchTo(destination: TopLevel, key: NavKey) {
-                current = destination
                 val target = stacks.getValue(destination)
-                if (key != destination.root && target.lastOrNull() != key) target.add(key)
+                when {
+                    key == destination.root -> Unit
+                    // Same main screen with a different view (Calendar on a day, Tasks filtered): it *is* the
+                    // tab's main screen, so it replaces the root — the bar stays and Back goes home.
+                    key::class == destination.root::class -> {
+                        while (target.size > 1) target.removeAt(target.lastIndex)
+                        target[0] = key
+                    }
+                    target.lastOrNull() != key -> target.add(key)
+                }
+                current = destination
             }
 
             override fun back() {
@@ -119,6 +142,12 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
     }
 
     val pager = rememberPagerState(initialPage = current.ordinal) { TopLevel.entries.size }
+    /** A tab you leave comes back to its main screen next time (Settings, Search, a detail… never linger). */
+    fun resetOtherTabs() = stacks.forEach { (tab, s) ->
+        if (tab == current) return@forEach
+        while (s.size > 1) s.removeAt(s.lastIndex)
+        if (s.firstOrNull() != tab.root) s[0] = tab.root
+    }
     val tabStates = rememberSaveableStateHolder()
     var programmatic by remember { mutableStateOf(false) }
     // Tab chosen (bar tap, link, shortcut) → slide there quickly. Far jumps skip the pages in between.
@@ -130,31 +159,36 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
         try {
             val from = pager.currentPage
             if (kotlin.math.abs(target - from) > 1) pager.scrollToPage(if (target > from) target - 1 else target + 1)
-            pager.animateScrollToPage(target, animationSpec = tween(280, easing = FastOutSlowInEasing))
+            pager.animateScrollToPage(target, animationSpec = tween(Motion.TAB_MS, easing = Motion.Emphasized))
         } finally {
             programmatic = false
         }
+        resetOtherTabs()
     }
     // Swiped to a tab → that tab becomes current once the slide settles (the bar indicator pops there, it doesn't travel).
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { page -> if (!programmatic) current = TopLevel.entries[page] }
+        snapshotFlow { pager.settledPage }.collect { page ->
+            if (!programmatic) {
+                current = TopLevel.entries[page]
+                resetOtherTabs()
+            }
+        }
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
-        // Screens use imePadding(); the bottom bar already sits under the keyboard, so tell them its
-        // height is consumed — otherwise they leave a bar-sized blank gap above the keyboard.
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        var barHeight by remember { mutableStateOf(0.dp) }
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.weight(1f).windowInsetsPadding(WindowInsets.statusBars)
-                    .consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = barHeight)),
-            ) {
-                // Tabs slide sideways (swipe or tap); inside a tab, screens cross-fade.
+        // The bar shows on each tab's main screen only; details, editors and Settings are full-screen
+        // (nothing to switch away from mid-task, and Back always leads home within the tab).
+        val showBar = stacks.getValue(current).size == 1
+        val barSpace = NAV_BAR_HEIGHT + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                // Tabs slide sideways (swipe or tap); inside a tab, screens fade through.
                 HorizontalPager(
                     state = pager,
+                    // Neighbours stay built so a swipe never waits on a first composition (no first-frame jank).
+                    beyondViewportPageCount = 1,
                     // Only swipe between tabs from a tab's main screen, never from a detail/editor.
-                    userScrollEnabled = stacks.getValue(current).size == 1,
+                    userScrollEnabled = showBar,
                     key = { it },
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
@@ -162,50 +196,72 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                     // Off-screen neighbours (pre-built for swiping) must not catch Back or apply window flags.
                     val active = tab == current
                     val backOwner = rememberNavigationEventDispatcherOwner(enabled = active)
+                    // Each screen gets fixed bottom space for its whole life: roots leave room for the bar,
+                    // others for the gesture bar. Nothing re-lays out while a transition runs.
+                    val stack = stacks.getValue(tab)
+                    val insets = remember(stack, barSpace) {
+                        NavEntryDecorator<NavKey>(onPop = {}) { entry ->
+                            val root = entry.contentKey.toString() == stack.firstOrNull()?.toString()
+                            Box(
+                                if (root) Modifier.fillMaxSize().padding(bottom = barSpace).consumeWindowInsets(PaddingValues(bottom = barSpace))
+                                else Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars),
+                            ) { entry.Content() }
+                        }
+                    }
                     tabStates.SaveableStateProvider(tab.name) {
                         CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner, LocalTabActive provides active) {
-                        NavDisplay(
-                            backStack = stacks.getValue(tab),
-                            onBack = navigator::back,
-                            entryDecorators = listOf(
-                                rememberSaveableStateHolderNavEntryDecorator(),
-                                rememberViewModelStoreNavEntryDecorator(),
-                            ),
-                            entryProvider = entryProvider {
-                                installers.forEach { it.install(this) }
-                            },
-                            // Stock-Android feel: quick cross-fade both ways, including predictive back (no shrinking card).
-                            transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
-                            popTransitionSpec = { fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(160)) },
-                            predictivePopTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
-                        )
+                            NavDisplay(
+                                backStack = stacks.getValue(tab),
+                                onBack = navigator::back,
+                                entryDecorators = listOf(
+                                    rememberSaveableStateHolderNavEntryDecorator(),
+                                    rememberViewModelStoreNavEntryDecorator(),
+                                    insets,
+                                ),
+                                entryProvider = entryProvider {
+                                    installers.forEach { it.install(this) }
+                                },
+                                transitionSpec = { Motion.forward },
+                                popTransitionSpec = { Motion.backward },
+                                predictivePopTransitionSpec = { Motion.predictiveBack },
+                            )
                         }
                     }
                 }
             }
             // Back on another tab's main screen returns to Home.
-            BackHandler(enabled = current != TopLevel.Home && stacks.getValue(current).size == 1) { current = TopLevel.Home }
-            QuireNavBar(
-                destinations = listOf(
-                    NavDestination(stringResource(R.string.nav_home), QuireIcons.Home),
-                    NavDestination(stringResource(R.string.nav_tasks), QuireIcons.Tasks),
-                    NavDestination(stringResource(R.string.nav_calendar), QuireIcons.Calendar),
-                    NavDestination(stringResource(R.string.nav_notes), QuireIcons.Notes),
-                    NavDestination(stringResource(R.string.nav_diary), QuireIcons.Diary),
-                ),
-                selectedIndex = current.ordinal,
-                onSelect = { index ->
-                    val selected = TopLevel.entries[index]
-                    if (selected == current) {
-                        // Re-tap pops to the tab root.
-                        val s = stacks.getValue(selected)
-                        while (s.size > 1) s.removeAt(s.lastIndex)
-                    } else {
-                        current = selected
-                    }
-                },
-                modifier = Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }.windowInsetsPadding(WindowInsets.navigationBars),
-            )
+            BackHandler(enabled = current != TopLevel.Home && showBar) { current = TopLevel.Home }
+            AnimatedVisibility(
+                visible = showBar,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(Motion.IN_MS, Motion.OUT_MS, Motion.Emphasized)) { it } + fadeIn(tween(Motion.IN_MS, Motion.OUT_MS)),
+                exit = slideOutVertically(tween(Motion.IN_MS, easing = Motion.Emphasized)) { it } + fadeOut(tween(Motion.OUT_MS)),
+            ) {
+                QuireNavBar(
+                    destinations = listOf(
+                        NavDestination(stringResource(R.string.nav_home), QuireIcons.Home),
+                        NavDestination(stringResource(R.string.nav_tasks), QuireIcons.Tasks),
+                        NavDestination(stringResource(R.string.nav_calendar), QuireIcons.Calendar),
+                        NavDestination(stringResource(R.string.nav_notes), QuireIcons.Notes),
+                        NavDestination(stringResource(R.string.nav_diary), QuireIcons.Diary),
+                    ),
+                    selectedIndex = current.ordinal,
+                    onSelect = { index ->
+                        val selected = TopLevel.entries[index]
+                        if (selected == current) {
+                            // Re-tap pops to the tab root.
+                            val st = stacks.getValue(selected)
+                            while (st.size > 1) st.removeAt(st.lastIndex)
+                        } else {
+                            current = selected
+                        }
+                    },
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                )
+            }
         }
     }
 }
+
+/** QuireNavBar: 68 dp row + 1 dp divider (above the gesture-bar inset). */
+private val NAV_BAR_HEIGHT = 69.dp

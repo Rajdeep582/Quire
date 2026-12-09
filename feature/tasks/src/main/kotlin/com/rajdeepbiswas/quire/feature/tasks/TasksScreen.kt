@@ -2,6 +2,7 @@
 
 package com.rajdeepbiswas.quire.feature.tasks
 
+import com.rajdeepbiswas.quire.core.ui.AccountButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -144,6 +145,7 @@ private fun TasksScreen(state: TasksUiState, vm: TasksViewModel) {
                         "Sort by ${if (state.sort == TaskSort.Time) "priority" else "time"}",
                         { vm.setSort(if (state.sort == TaskSort.Time) TaskSort.Priority else TaskSort.Time) },
                     )
+                    AccountButton()
                 },
             )
         }

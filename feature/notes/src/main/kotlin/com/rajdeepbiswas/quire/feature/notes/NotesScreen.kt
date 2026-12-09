@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.notes
 
+import com.rajdeepbiswas.quire.core.ui.AccountButton
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -58,7 +59,7 @@ fun NotesRoute(viewModel: NotesViewModel = hiltViewModel()) {
     LaunchedEffect(viewModel) { viewModel.created.collect { navigator.navigate(NoteEditorKey(it)) } }
     Box(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
         Column(Modifier.fillMaxSize()) {
-            QuireTopBar(stringResource(R.string.notes_title), large = true)
+            QuireTopBar(stringResource(R.string.notes_title), large = true, actions = { AccountButton() })
             QuireTextField(
                 state.query, viewModel::setQuery, Modifier.fillMaxWidth().padding(horizontal = QuireTheme.spacing.screen, vertical = 4.dp),
                 placeholder = "Search notes", leadingIcon = QuireIcons.Search,

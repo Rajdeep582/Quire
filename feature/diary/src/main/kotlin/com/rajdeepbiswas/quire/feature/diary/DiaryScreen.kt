@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.diary
 
+import com.rajdeepbiswas.quire.core.ui.AccountButton
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -225,6 +226,7 @@ private fun DiaryHome(state: DiaryUiState, vm: DiaryViewModel) {
     Column(Modifier.fillMaxSize()) {
         QuireTopBar(
             stringResource(R.string.diary_title), large = true,
+            actions = { AccountButton() },
             // Security off: no security sheet or lock button for now.
             // actions = {
             //     QuireIconButton(QuireIcons.Settings, "Diary security", { security = true })

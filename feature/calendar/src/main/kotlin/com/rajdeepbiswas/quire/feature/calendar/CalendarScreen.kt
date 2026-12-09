@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.calendar
 
+import com.rajdeepbiswas.quire.core.ui.AccountButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -78,6 +79,7 @@ fun CalendarRoute(epochDay: Long?, viewModel: CalendarViewModel = hiltViewModel(
                         QuireIconButton(QuireIcons.ChevronLeft, "Previous", { viewModel.shift(false) })
                         QuireIconButton(QuireIcons.ChevronRight, "Next", { viewModel.shift(true) })
                     }
+                    AccountButton()
                 },
             )
             QuireSegmentedControl(

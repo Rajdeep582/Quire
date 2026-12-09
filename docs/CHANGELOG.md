@@ -1,6 +1,14 @@
 # CHANGELOG
 
 ## [Unreleased]
+### Navigation (owner feedback, 2026-12-09 evening)
+- Account & Settings button in the same top-bar spot on every tab (Home, Tasks, Calendar, Notes, Diary) via shared `AccountButton` (core:ui).
+- Leaving a tab resets it to its main screen, so returning to Home (or any tab) never shows a stale Settings or detail screen.
+- Bottom bar shows only on a tab's main screen; Settings, details, editors and Search are full-screen; Back returns to the tab's main screen, Back on another tab's main screen goes Home, Back on Home exits.
+- Home links (week-strip day, filters) open the target tab's main view with the bar, replacing its root instead of stacking; repeated taps no longer push duplicate screens.
+- New fade-through motion (`Motion.kt`): outgoing fades in 90 ms, incoming fades + settles from 96 % over 210 ms with Material emphasized easing; no overlap blur. Tab change slides in 320 ms; predictive back uses a gentle crossfade.
+- Neighbour tabs pre-built for jitter-free swipes; bar inset handled per screen (no layout jump when the bar hides).
+- Settings: Diary section hidden while diary security is off (code kept, commented out); reliability subtitle uses proper singular/plural.
 ### Tests & quality (2026-12-09 afternoon)
 - New suites: backend `coverage_test.sql` + `run_local.sh`; live API `backend/tests/live_api.test.mjs`; `CloudRestoreIntegrationTest` (app sync stack against the real SQL on Postgres); `CreateViewModelTest`, `DiaryRepositoryTest`, `AuthRepositoryTest`, `ClockPickerTest`; `scripts/test-all.sh`. Lint errors now fail the build.
 - `TestRepos` moved to `core:testing` (shared by data and feature tests).
