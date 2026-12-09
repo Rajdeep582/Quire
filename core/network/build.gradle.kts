@@ -22,6 +22,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.core.ktx)
     api(project(":core:common"))
     implementation(project(":core:security"))
     api(platform(libs.supabase.bom))

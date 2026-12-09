@@ -124,6 +124,8 @@ fun QuickCaptureButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    /** What TalkBack reads, e.g. "New task" (the + does different things per screen). */
+    description: String = "Create",
 ) {
     val c = QuireTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -138,12 +140,12 @@ fun QuickCaptureButton(
             .clip(QuireTheme.shapes.lg)
             .background(c.inverseSurface)
             .focusRing(QuireTheme.shapes.lg)
-            .clickable(interaction, ripple(color = c.onInverseSurface), role = Role.Button, onClickLabel = "Quick capture", onClick = onClick)
+            .clickable(interaction, ripple(color = c.onInverseSurface), role = Role.Button, onClickLabel = description, onClick = onClick)
             .padding(horizontal = if (label == null) 16.dp else 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
     ) {
-        QuireIconImage(QuireIcons.Add, if (label == null) "Quick capture" else null, tint = c.onInverseSurface, size = 22.dp)
+        QuireIconImage(QuireIcons.Add, if (label == null) description else null, tint = c.onInverseSurface, size = 22.dp)
         if (label != null) Text(label, style = QuireTheme.typography.labelLarge, color = c.onInverseSurface)
     }
 }

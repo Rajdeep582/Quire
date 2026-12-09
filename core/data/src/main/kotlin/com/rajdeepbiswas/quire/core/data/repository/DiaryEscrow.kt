@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.data.repository
 
+import androidx.core.content.edit
 import android.content.Context
 import android.util.Base64
 import com.rajdeepbiswas.quire.core.common.ApplicationScope
@@ -53,7 +54,7 @@ class DiaryEscrow @Inject constructor(
                     put("dek", Base64.encodeToString(copy, Base64.NO_WRAP))
                 }
                 val (status, json) = functions.call(FUNCTION, body)
-                if (status == 200 && json?.get("stored")?.jsonPrimitive?.booleanOrNull == true) prefs.edit().putBoolean(userId, true).apply()
+                if (status == 200 && json?.get("stored")?.jsonPrimitive?.booleanOrNull == true) prefs.edit { putBoolean(userId, true) }
             }
             copy.fill(0)
         }
@@ -73,7 +74,7 @@ class DiaryEscrow @Inject constructor(
         }
     }
 
-    fun clear() = prefs.edit().clear().apply()
+    fun clear() = prefs.edit { clear() }
 
     private companion object { const val FUNCTION = "diary-escrow" }
 }

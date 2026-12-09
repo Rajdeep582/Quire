@@ -1,5 +1,9 @@
 package com.rajdeepbiswas.quire.feature.auth
 
+import com.rajdeepbiswas.quire.core.ui.DeliveryPicker
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.FlowRow
 import android.Manifest
 import android.os.Build
@@ -45,7 +49,6 @@ import com.rajdeepbiswas.quire.core.designsystem.component.QuireSegmentedControl
 import com.rajdeepbiswas.quire.core.designsystem.component.SettingRow
 import com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcons
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
-import com.rajdeepbiswas.quire.core.model.DeliveryMode
 import com.rajdeepbiswas.quire.core.model.SyncedSettings
 import com.rajdeepbiswas.quire.core.notifications.ReliabilityChecker
 import com.rajdeepbiswas.quire.core.ui.Format
@@ -117,12 +120,16 @@ fun SetupRoute(viewModel: SetupViewModel = hiltViewModel(), checker: Reliability
                     listOf(0, 10, 30, 60).forEach { m -> QuireChip(Format.offset(m).removeSuffix(" before"), s.defaultReminderOffsets == listOf(m), { viewModel.update { it.copy(defaultReminderOffsets = listOf(m)) } }) }
                 }
                 Text("Deliver reminders as", style = QuireTheme.typography.labelLarge, color = QuireTheme.colors.textSecondary)
-                QuireSegmentedControl(listOf("Notification", "Alarm"), if (s.defaultDeliveryMode == DeliveryMode.Alarm) 1 else 0, { i -> viewModel.update { it.copy(defaultDeliveryMode = if (i == 1) DeliveryMode.Alarm else DeliveryMode.Notification) } })
+                DeliveryPicker(s.defaultDeliveryMode, { m -> viewModel.update { it.copy(defaultDeliveryMode = m) } }, Modifier.fillMaxWidth())
                 Text("Week starts on", style = QuireTheme.typography.labelLarge, color = QuireTheme.colors.textSecondary)
                 val days = listOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
                 QuireSegmentedControl(listOf("Monday", "Saturday", "Sunday"), days.indexOf(s.weekStart).coerceAtLeast(0), { i -> viewModel.update { it.copy(weekStart = days[i]) } })
                 Spacer(Modifier.weight(1f))
-                QuireButton("Continue", { step = 1 }, Modifier.fillMaxWidth())
+                val context = LocalContext.current
+                // Already allowed (e.g. reinstall with permission kept): skip the permission step.
+                val notificationsOn = Build.VERSION.SDK_INT < 33 ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                QuireButton("Continue", { step = if (notificationsOn) 2 else 1 }, Modifier.fillMaxWidth())
             }
             1 -> {
                 Text("Never miss a reminder", style = QuireTheme.typography.headlineLarge, color = QuireTheme.colors.textPrimary)
@@ -139,7 +146,11 @@ fun SetupRoute(viewModel: SetupViewModel = hiltViewModel(), checker: Reliability
                 val issues = checker.checker.run().filter { !it.ok }
                 Text("You're all set", style = QuireTheme.typography.headlineLarge, color = QuireTheme.colors.textPrimary)
                 Text(
-                    if (issues.isEmpty()) "Reminders and alarms will arrive on time." else "${issues.size} setting(s) may delay reminders — see Settings › Reliability check.",
+                    when (issues.size) {
+                        0 -> "Reminders and alarms will arrive on time."
+                        1 -> "1 phone setting may delay reminders — see Settings › Reliability check."
+                        else -> "${issues.size} phone settings may delay reminders — see Settings › Reliability check."
+                    },
                     style = QuireTheme.typography.bodyLarge, color = QuireTheme.colors.textSecondary,
                 )
                 Spacer(Modifier.weight(1f))

@@ -2,6 +2,8 @@
 
 package com.rajdeepbiswas.quire.core.ui
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -48,7 +50,6 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 @Composable
 private fun SheetTitle(text: String) = Text(
@@ -94,8 +95,8 @@ fun DatePickerSheet(
 @Composable
 fun TimePickerSheet(initial: LocalTime?, onPick: (LocalTime?) -> Unit, onDismiss: () -> Unit, allowClear: Boolean = true) {
     val start = initial ?: LocalTime.of(9, 0)
-    var hour by remember { mutableStateOf(start.hour) }
-    var minute by remember { mutableStateOf(start.minute) }
+    var hour by remember { mutableIntStateOf(start.hour) }
+    var minute by remember { mutableIntStateOf(start.minute) }
     QuireBottomSheet(onDismiss) {
         SheetTitle("Time")
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,10 +164,11 @@ fun RepeatSheet(rule: String?, start: LocalDate, onPick: (String?) -> Unit, onDi
     var interval by remember { mutableStateOf((current?.interval ?: 1).toString()) }
     val days = remember { mutableStateListOf<DayOfWeek>().apply { addAll(current?.byDay?.filter { it.ordinal == null }?.map { it.day } ?: listOf(start.dayOfWeek)) } }
     val weekdays = DayOfWeek.entries.take(5)
+    val locale = LocalConfiguration.current.locales[0]
     val presets = listOf(
         "Daily" to RRule(RRule.Freq.DAILY),
         "Weekdays" to RRule(RRule.Freq.WEEKLY, byDay = weekdays.map { RRule.WeekdayNum(null, it) }),
-        "Weekly on ${start.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())}" to RRule(RRule.Freq.WEEKLY),
+        "Weekly on ${start.dayOfWeek.getDisplayName(TextStyle.FULL, locale)}" to RRule(RRule.Freq.WEEKLY),
         "Monthly on day ${start.dayOfMonth}" to RRule(RRule.Freq.MONTHLY),
         "Yearly" to RRule(RRule.Freq.YEARLY),
     )
@@ -187,7 +189,7 @@ fun RepeatSheet(rule: String?, start: LocalDate, onPick: (String?) -> Unit, onDi
                 if (freq == RRule.Freq.WEEKLY) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         DayOfWeek.entries.forEach { d ->
-                            QuireChip(d.getDisplayName(TextStyle.SHORT, Locale.getDefault()), d in days, { if (d in days) { if (days.size > 1) days.remove(d) } else days.add(d) })
+                            QuireChip(d.getDisplayName(TextStyle.SHORT, locale), d in days, { if (d in days) { if (days.size > 1) days.remove(d) } else days.add(d) }, showCheck = false)
                         }
                     }
                 }

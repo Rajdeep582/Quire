@@ -1,6 +1,13 @@
 # CHANGELOG
 
 ## [Unreleased]
+### Tests & quality (2026-12-09 afternoon)
+- New suites: backend `coverage_test.sql` + `run_local.sh`; live API `backend/tests/live_api.test.mjs`; `CloudRestoreIntegrationTest` (app sync stack against the real SQL on Postgres); `CreateViewModelTest`, `DiaryRepositoryTest`, `AuthRepositoryTest`, `ClockPickerTest`; `scripts/test-all.sh`. Lint errors now fail the build.
+- `TestRepos` moved to `core:testing` (shared by data and feature tests).
+### Fixed
+- Sign-out finishes even if its screen closes (alarms cancelled, data wiped, reminders rescheduled after sign-in).
+- Android 11 (API 30) crash risks: exact-alarm check, vibrator, duration math; sync foreground-service type declared by `core:sync`.
+- Alarm weekday chips no longer shift; onboarding offers Both and skips an already granted permission; + buttons have proper TalkBack labels; injected Clock used for "today" everywhere.
 ### Changed (owner decision, 2026-12-09 12:21)
 - Diary security switched off: tapping Diary opens the journal directly. No passphrase, lock, fingerprint, recovery, screenshot block or encryption; entries saved as plain JSON (`key_version = 0`). All security code kept, commented out, for later.
 ### Changed (owner decision A, 2026-12-09)

@@ -1,5 +1,7 @@
 package com.rajdeepbiswas.quire.core.data.repository
 
+import kotlinx.coroutines.async
+import androidx.core.content.edit
 import androidx.room3.withWriteTransaction
 import com.rajdeepbiswas.quire.core.common.ApplicationScope
 import com.rajdeepbiswas.quire.core.database.QuireDatabase
@@ -75,11 +77,16 @@ class AuthRepository @Inject constructor(
             val pending = engine.status.first().pendingChanges
             if (pending > 0) return SignOutResult.PendingChanges(pending)
         }
-        scheduler.stopAll()
-        auth.signOut()
-        cleanups.get().forEach { runCatching { it.onSignOut() } }
-        wipeLocal()
-        session.edit().remove(OWNER).apply()
+        // Runs to completion on the app scope: the moment auth flips, the UI swaps to the sign-in
+        // screen and the caller's ViewModel scope is cancelled — a half-finished sign-out used to
+        // leave alarms scheduled or local rows behind. Local cleanup first, auth last.
+        scope.async {
+            scheduler.stopAll()
+            cleanups.get().forEach { runCatching { it.onSignOut() } }
+            wipeLocal()
+            session.edit(commit = true) { remove(OWNER) }
+            auth.signOut()
+        }.await()
         return SignOutResult.Done
     }
 
@@ -97,7 +104,7 @@ class AuthRepository @Inject constructor(
             scheduler.stopAll()
             wipeLocal()
         }
-        session.edit().putString(OWNER, userId).commit()
+        session.edit(commit = true) { putString(OWNER, userId) } // before the first sync
     }
 
     private suspend fun wipeLocal() {

@@ -105,7 +105,7 @@ class CreateViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            val today = LocalDate.now(clock.zone())
+            val today = clock.today()
             val defaults = settings.current()
             val type = CreateType.entries.firstOrNull { it.name.equals(key.type, true) } ?: CreateType.Task
             val date = key.epochDay?.let(LocalDate::ofEpochDay)
@@ -132,7 +132,7 @@ class CreateViewModel @AssistedInject constructor(
 
     /** Default event start: the next whole hour for today (rolling into tomorrow late at night), 9:00 AM on other days. */
     private fun eventSlot(day: LocalDate?): LocalDateTime {
-        val now = LocalDateTime.now(clock.zone())
+        val now = clock.localNow()
         val next = now.plusHours(1).withMinute(0).withSecond(0).withNano(0)
         return if (day == null || day == now.toLocalDate()) next else day.atTime(9, 0)
     }

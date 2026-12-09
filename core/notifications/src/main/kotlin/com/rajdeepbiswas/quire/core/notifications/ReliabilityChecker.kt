@@ -1,10 +1,10 @@
 package com.rajdeepbiswas.quire.core.notifications
 
+import androidx.core.net.toUri
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -22,20 +22,22 @@ class ReliabilityChecker @Inject constructor(@ApplicationContext private val con
         val nm = context.getSystemService(NotificationManager::class.java)
         val am = context.getSystemService(AlarmManager::class.java)
         val pm = context.getSystemService(PowerManager::class.java)
-        val pkg = Uri.parse("package:${context.packageName}")
+        val pkg = "package:${context.packageName}".toUri()
         val appNotif = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         val fsiOk = if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true
         val alarmChannel = nm.getNotificationChannel(NotificationChannelIds.ALARMS)
         val oem = Build.MANUFACTURER.lowercase()
         val aggressive = listOf("xiaomi", "redmi", "poco", "samsung", "oneplus", "oppo", "realme", "vivo", "huawei", "honor")
             .firstOrNull { oem.contains(it) }
+        val exactOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         return buildList {
             add(Check(Id.Notifications, nm.areNotificationsEnabled(), "Notifications", if (nm.areNotificationsEnabled()) "Allowed" else "Blocked — reminders can't appear", appNotif))
             add(
                 Check(
-                    Id.ExactAlarms, am.canScheduleExactAlarms(), "Exact alarms",
-                    if (am.canScheduleExactAlarms()) "On time" else "Reminders may be up to 10 min late",
-                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg),
+                    Id.ExactAlarms, exactOk, "Exact alarms",
+                    if (exactOk) "On time" else "Reminders may be up to 10 min late",
+                    // The exact-alarm permission screen exists from Android 12; before that it's always on.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else appNotif,
                 ),
             )
             add(

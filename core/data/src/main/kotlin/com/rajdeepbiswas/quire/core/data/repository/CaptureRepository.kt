@@ -19,7 +19,7 @@ class CaptureRepository @Inject constructor(
 
     data class Created(val kind: Kind, val id: String)
 
-    fun today(): LocalDate = LocalDate.now(clock.zone())
+    fun today(): LocalDate = clock.today()
 
     fun parse(text: String): QuickCaptureParser.Result = QuickCaptureParser.parse(text, today())
 

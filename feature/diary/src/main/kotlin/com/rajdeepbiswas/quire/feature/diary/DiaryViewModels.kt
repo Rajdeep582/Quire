@@ -63,7 +63,7 @@ class DiaryViewModel @Inject constructor(
     private val ui = MutableStateFlow(DiaryUiState())
 
     val state: StateFlow<DiaryUiState> = combine(diary.lockState, diary.entries, ui, prefs.preferences) { lock, entries, u, p ->
-        u.copy(lock = lock, entries = entries.sortedWith(compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }), today = LocalDate.now(clock.zone()), prefs = p)
+        u.copy(lock = lock, entries = entries.sortedWith(compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }), today = clock.today(), prefs = p)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryUiState())
 
     init {
@@ -207,7 +207,7 @@ class DiaryEntryViewModel @AssistedInject constructor(
         _state.value = DiaryEntryUiState(
             loading = false,
             id = entry?.id,
-            date = entry?.date ?: key.epochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(clock.zone()),
+            date = entry?.date ?: key.epochDay?.let(LocalDate::ofEpochDay) ?: clock.today(),
             payload = entry?.let { DiaryPayload(1, it.title, it.body, it.font, it.fontSize, it.lineSpacing, it.mood, it.words) }
                 ?: DiaryPayload(font = p.diaryFont, size = p.diaryFontSize, spacing = p.diaryLineSpacing),
             editing = edit || entry == null,
@@ -247,6 +247,5 @@ class DiaryEntryViewModel @AssistedInject constructor(
     override fun onCleared() {
         // Leaving the screen mid-edit still saves (while the diary is unlocked).
         appScope.launch { runCatching { flush() } }
-        super.onCleared()
     }
 }

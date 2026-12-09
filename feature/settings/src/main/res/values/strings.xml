@@ -12,14 +12,20 @@
     <string name="settings_sync">Sync</string>
     <string name="settings_sync_never">Not synced yet</string>
     <string name="settings_sync_last">Last synced %1$s</string>
-    <string name="settings_sync_pending">%1$d changes waiting</string>
+    <plurals name="settings_sync_pending">
+        <item quantity="one">%1$d change waiting</item>
+        <item quantity="other">%1$d changes waiting</item>
+    </plurals>
     <string name="settings_sync_offline">Offline — changes are saved on this phone</string>
     <string name="settings_sync_error">Couldn\'t sync — will retry automatically</string>
     <string name="settings_sync_running">Syncing…</string>
     <string name="settings_sync_now">Sync now</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_pending_title">Unsynced changes</string>
-    <string name="settings_sign_out_pending_body">%1$d changes haven\'t reached the cloud yet. Signing out now will delete them from this phone.</string>
+    <plurals name="settings_sign_out_pending_body">
+        <item quantity="one">%1$d change hasn\'t reached the cloud yet. Signing out now will delete it from this phone.</item>
+        <item quantity="other">%1$d changes haven\'t reached the cloud yet. Signing out now will delete them from this phone.</item>
+    </plurals>
     <string name="settings_sign_out_anyway">Sign out anyway</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_about">About</string>

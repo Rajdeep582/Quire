@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.notes
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -115,6 +116,8 @@ fun NoteEditorRoute(viewModel: NoteEditorViewModel) {
             var number = 0
             blocks.forEachIndexed { index, block ->
                 number = if (block.type == Type.Numbered) number + 1 else 0
+                // Held in the remembered `requesters` map (keyed by block id), so it survives recomposition.
+                @SuppressLint("RememberInComposition")
                 val requester = requesters.getOrPut(block.id) { FocusRequester() }
                 BlockView(
                     block = block,

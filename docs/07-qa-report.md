@@ -124,3 +124,30 @@ Fixed during the run: settings rows squashed by inline segmented controls; week-
 | Tasks detail open, switch tab, Back → Home; Tasks still on the detail; swipe disabled on detail | ✅ |
 | Event at 00:03 defaults to 1:00–2:00 AM today | ✅ |
 | Note body field 5 lines tall, tiles for Pin / Checklist / Linked to | ✅ |
+
+## 8. Full test pass (2026-12-09) — data durability + quality
+
+Run everything: `bash scripts/test-all.sh` (add `LIVE=1` for the live API suite).
+
+| Suite | What it covers | Result |
+|---|---|---|
+| Backend SQL (`backend/supabase/tests/*_test.sql`, local Postgres via `run_local.sh`) | sync_push/pull rules, every entity round-trips, paging, tombstones, RLS, write protection, account deletion wipes every table, AI quota | 46 / 46 checks ✅ |
+| Live API (`backend/tests/live_api.test.mjs`, deployed Supabase) | sign-up, push all entity types, pull back, idempotent retries, cross-account isolation, signed-out refusal, sign-out → sign-in restore, delete-account | 6 / 6 ✅ |
+| Edge Functions type-check (`deno check`) | ai-proxy, delete-account, diary-escrow | ✅ |
+| Sync ↔ real SQL (`CloudRestoreIntegrationTest`, Room + adapters + engine against local Postgres) | reinstall restores every data type exactly; edits/deletes after restore flow back; 1 037-row account across pull pages; offline changes upload later; deleted account restores nothing | 5 / 5 ✅ |
+| JVM / Robolectric (all modules) | domain rules, repositories, Create screen ViewModel (12), diary open mode (5), sign-out robustness (2), clock picker Compose UI (5), screenshots, crypto, scheduler | 103 / 103 ✅ |
+| Android Lint (all modules, errors fail the build) | API-level, Compose, manifest, resources | 0 errors ✅ |
+| Emulator E2E (QA build, live backend) | uninstall → reinstall → sign in: tasks, subtasks, reminders (Both), list, note + backlink, diary entry, event, alarm all back; sign-out cancels every alarm; sign-in reschedules them; alarm weekdays; onboarding | ✅ |
+
+**Bugs found by this pass and fixed**
+
+| # | Bug | Fix |
+|---|---|---|
+| 1 | Sign-out could stop half-way (the screen that started it closes as soon as auth flips): alarms stayed scheduled, and after signing back in reminders were not rescheduled | Sign-out runs to completion on the app scope; local cleanup first, auth last. Regression test `AuthRepositoryTest` |
+| 2 | Crash risk on Android 11 (minSdk 30): `canScheduleExactAlarms`, `VibratorManager`, `Duration.toMinutesPart` are API 31+ | Version guards / API-30-safe math |
+| 3 | Expedited sync on Android 11 runs as a foreground service whose type was declared only in the app manifest | `core:sync` declares its own `dataSync` service type + permission |
+| 4 | Alarm weekday chips shifted when one was selected (check mark widened it) → wrong days tapped | Toggle rows hide the check mark (`showCheck = false`), also in Repeat › Custom |
+| 5 | Onboarding offered only Notification / Alarm (no Both) and re-asked for an already granted notification permission; "2 setting(s)" wording | DeliveryPicker; permission step skipped when granted; proper plural |
+| 6 | Every + button announced "Quick capture" to TalkBack | Per-screen labels (New task / New event, task or note / New note / New alarm) |
+| 7 | Dates read from the system clock in 12 places instead of the injected Clock (untestable, inconsistent near midnight) | `Clock.today()` / `Clock.localNow()` everywhere |
+| 8 | Locale read non-observably in composables; non-lambda offsets in animated controls; plural strings; misc lint | `LocalConfiguration` locale, `offset { }`, `<plurals>`, KTX edits |

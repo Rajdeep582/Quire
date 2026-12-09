@@ -18,3 +18,8 @@ With the Supabase CLI instead: `supabase functions deploy ai-proxy delete-accoun
 psql -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql -f supabase/migrations/20261208000001_init.sql -f supabase/migrations/20261208000002_ai_quota.sql -f supabase/tests/sync_test.sql -f supabase/tests/ai_quota_test.sql
 ```
 Never run `tests/` against the real project (they insert into `auth.users`).
+
+## Tests
+- SQL suites on a throwaway local Postgres: `bash backend/supabase/tests/run_local.sh` (`KEEP=1` leaves it running for the app's `CloudRestoreIntegrationTest`).
+- Live API checks (creates and deletes temporary accounts): `SUPABASE_URL=… SUPABASE_KEY=<publishable key> node --test backend/tests/live_api.test.mjs`.
+- Everything at once: `bash scripts/test-all.sh` (`LIVE=1` to include the live checks).

@@ -47,7 +47,7 @@ class TaskDetailViewModel @AssistedInject constructor(
     val state: StateFlow<TaskDetailUiState> = combine(
         tasks.observeDetail(id), tasks.observeLists(), tasks.observeTags(), notes.observeBacklinks(id), notes.observeAll(),
     ) { d, lists, tags, linkIds, allNotes ->
-        TaskDetailUiState(false, d, lists, tags, allNotes.filter { it.id in linkIds }, LocalDate.now(clock.zone()))
+        TaskDetailUiState(false, d, lists, tags, allNotes.filter { it.id in linkIds }, clock.today())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskDetailUiState())
 
     private fun go(block: suspend () -> Unit) { viewModelScope.launch { block() } }
@@ -57,13 +57,13 @@ class TaskDetailViewModel @AssistedInject constructor(
     fun setNotes(text: String) = go { tasks.setNotes(id, text) }
     fun setDate(date: LocalDate?) = go { tasks.setDue(id, date, if (date == null) null else state.value.detail?.task?.dueTime) }
     fun setTime(time: LocalTime?) = go {
-        val date = state.value.detail?.task?.dueDate ?: LocalDate.now(clock.zone())
+        val date = state.value.detail?.task?.dueDate ?: clock.today()
         tasks.setDue(id, date, time)
     }
     fun setReminders(offsets: List<Int>, mode: DeliveryMode?) = go {
         tasks.setReminders(id, offsets)
         tasks.setDeliveryMode(id, if (offsets.isEmpty()) null else mode)
-        if (offsets.isNotEmpty() && state.value.detail?.task?.dueDate == null) tasks.setDue(id, LocalDate.now(clock.zone()), null)
+        if (offsets.isNotEmpty() && state.value.detail?.task?.dueDate == null) tasks.setDue(id, clock.today(), null)
     }
     fun setRepeat(rule: String?) = go { tasks.setRecurrence(id, rule) }
     fun setPriority(p: TaskPriority) = go { tasks.setPriority(id, p) }

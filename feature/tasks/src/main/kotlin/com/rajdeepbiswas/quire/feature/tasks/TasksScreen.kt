@@ -96,6 +96,7 @@ fun TasksRoute(initialFilter: TaskFilter = TaskFilter.All, viewModel: TasksViewM
         QuickCaptureButton(
             { navigator.navigate(CreateKey("task", epochDay = if (state.filter == TaskFilter.Today) state.today.toEpochDay() else null)) },
             Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            description = "New task",
         )
         QuireSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }

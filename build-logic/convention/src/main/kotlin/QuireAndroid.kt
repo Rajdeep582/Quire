@@ -25,6 +25,15 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
     extension.compileSdk = QuireSdk.COMPILE
     extension.compileSdkMinor = QuireSdk.COMPILE_MINOR
     extension.testOptions.unitTests.isIncludeAndroidResources = true
+    extension.lint.apply {
+        // Quality gate: real problems fail the build; noisy version-bump hints don't.
+        abortOnError = true
+        warningsAsErrors = false
+        checkDependencies = false
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "ObsoleteLintCustomCheck", "OldTargetApi")
+        xmlReport = true
+        htmlReport = false
+    }
     tasks.withType<Test>().configureEach {
         maxHeapSize = "2g"
         // Modules whose only test sources are generated (e.g. Room) must not fail the aggregate run.
@@ -44,6 +53,8 @@ internal fun Project.configureAndroidCompose(extension: CommonExtension) {
         val bom = lib("androidx-compose-bom")
         add("implementation", platform(bom))
         add("testImplementation", platform(bom))
+        add("testImplementation", lib("androidx-compose-ui-test-junit4"))
+        add("debugImplementation", lib("androidx-compose-ui-test-manifest"))
         add("implementation", lib("androidx-compose-ui-tooling-preview"))
         add("debugImplementation", lib("androidx-compose-ui-tooling"))
     }

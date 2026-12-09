@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.calendar
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import com.rajdeepbiswas.quire.core.ui.Format
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
-import java.util.Locale
 
 private val HOUR = 56.dp
 private val GUTTER = 52.dp
@@ -86,11 +86,12 @@ fun TimeGrid(
     val density = LocalDensity.current
     LaunchedEffect(Unit) { scroll.scrollTo(with(density) { (HOUR * 7).roundToPx() }) }
     Column(modifier) {
+        val locale = LocalConfiguration.current.locales[0]
         // Day headers
         Row(Modifier.fillMaxWidth().padding(start = GUTTER)) {
             days.forEach { d ->
                 Column(Modifier.weight(1f).clickable { onDayHeader(d) }.padding(vertical = 6.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                    Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), style = t.labelSmall, color = c.textTertiary)
+                    Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), style = t.labelSmall, color = c.textTertiary)
                     Text("${d.dayOfMonth}", style = t.titleMedium, color = if (d == today) c.accent else c.textPrimary)
                 }
             }

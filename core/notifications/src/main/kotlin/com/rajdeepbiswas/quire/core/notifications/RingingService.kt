@@ -1,5 +1,8 @@
 package com.rajdeepbiswas.quire.core.notifications
 
+import android.annotation.SuppressLint
+import android.os.Vibrator
+import android.os.Build
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -83,6 +86,8 @@ class RingingService : Service() {
             .addAction(0, getString(R.string.action_snooze), service(ACTION_SNOOZE, 1))
             .addAction(0, getString(R.string.action_dismiss), service(ACTION_DISMISS, 2))
             .build()
+        // systemExempted (API 34) first; older releases refuse it and fall back to mediaPlayback.
+        @SuppressLint("InlinedApi")
         val types = listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         for (type in types) {
             val ok = runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, n, type) }
@@ -111,18 +116,22 @@ class RingingService : Service() {
                     }
                 }.onFailure { QLog.e(TAG, "ringtone failed", it) }
                 if (alarm?.vibrate != false) {
-                    getSystemService(VibratorManager::class.java).defaultVibrator
-                        .vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0))
+                    vibrator().vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0))
                 }
             }
         }
     }
 
+    /** VibratorManager is API 31+; minSdk is 30. */
+    private fun vibrator(): Vibrator =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(VibratorManager::class.java).defaultVibrator
+        else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+
     private fun stopRinging() {
         runCatching { player?.stop() }
         player?.release()
         player = null
-        runCatching { getSystemService(VibratorManager::class.java).defaultVibrator.cancel() }
+        runCatching { vibrator().cancel() }
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
     }

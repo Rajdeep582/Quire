@@ -1,5 +1,7 @@
 package com.rajdeepbiswas.quire.feature.alarms
 
+import androidx.core.net.toUri
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.FlowRow
 import android.app.Activity
 import android.content.Intent
@@ -89,7 +91,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.TextStyle
-import java.util.Locale
 import javax.inject.Inject
 
 @Module
@@ -126,7 +127,7 @@ class AlarmsViewModel @Inject constructor(private val repo: AlarmRepository, pri
 private fun until(now: ZonedDateTime, at: ZonedDateTime): String {
     val d = Duration.between(now, at)
     val h = d.toHours()
-    val m = d.toMinutesPart()
+    val m = d.toMinutes() % 60 // toMinutesPart() is API 31+
     return if (h >= 24) "${h / 24} d ${h % 24} h" else if (h > 0) "$h h $m min" else "$m min"
 }
 
@@ -173,7 +174,7 @@ fun AlarmsRoute(viewModel: AlarmsViewModel = hiltViewModel()) {
                 item { Spacer(Modifier.height(96.dp)) }
             }
         }
-        QuickCaptureButton({ navigator.navigate(AlarmEditorKey()) }, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+        QuickCaptureButton({ navigator.navigate(AlarmEditorKey()) }, Modifier.align(Alignment.BottomEnd).padding(20.dp), description = "New alarm")
     }
 }
 
@@ -218,7 +219,7 @@ fun AlarmEditorRoute(viewModel: AlarmEditorViewModel) {
         }
     }
     val soundName = remember(a.soundUri) {
-        a.soundUri?.let { runCatching { RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context) }.getOrNull() } ?: "Default alarm sound"
+        a.soundUri?.let { runCatching { RingtoneManager.getRingtone(context, it.toUri())?.getTitle(context) }.getOrNull() } ?: "Default alarm sound"
     }
     Column(Modifier.fillMaxSize().background(QuireTheme.colors.background).imePadding()) {
         QuireTopBar(
@@ -232,11 +233,13 @@ fun AlarmEditorRoute(viewModel: AlarmEditorViewModel) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             QuireClockPicker(time.hour, time.minute, { h, m -> time.hour = h; time.minute = m }, Modifier.padding(vertical = 16.dp))
             SectionHeader("Repeat")
+            val locale = LocalConfiguration.current.locales[0]
             FlowRow(Modifier.padding(horizontal = QuireTheme.spacing.screen), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DayOfWeek.entries.forEach { d ->
                     QuireChip(
-                        d.getDisplayName(TextStyle.NARROW, Locale.getDefault()), d in a.days,
+                        d.getDisplayName(TextStyle.NARROW, locale), d in a.days,
                         { viewModel.update { it.copy(days = if (d in it.days) it.days - d else it.days + d) } },
+                        showCheck = false,
                     )
                 }
             }

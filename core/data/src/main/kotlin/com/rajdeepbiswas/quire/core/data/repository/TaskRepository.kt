@@ -174,7 +174,7 @@ class TaskRepository @Inject constructor(
     }
 
     suspend fun setRecurrence(id: String, rrule: String?) = update(id) {
-        val due = it.dueDate ?: LocalDate.now(clock.zone()).toStored()
+        val due = it.dueDate ?: clock.today().toStored()
         it.copy(recurrence = rrule, dueDate = if (rrule != null) due else it.dueDate, recurrenceAnchor = if (rrule != null) due else null)
     }
 

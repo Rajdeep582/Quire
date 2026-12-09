@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.sync
 
+import androidx.core.content.edit
 import android.content.Context
 import com.rajdeepbiswas.quire.core.common.Clock
 import com.rajdeepbiswas.quire.core.common.Ids
@@ -20,7 +21,7 @@ class PrefsDeviceId @Inject constructor(@ApplicationContext private val context:
     override val value: String by lazy {
         val prefs = context.getSharedPreferences("quire_device", Context.MODE_PRIVATE)
         prefs.getString(KEY, null) ?: Ids.newId().replace("-", "").takeLast(12).also {
-            prefs.edit().putString(KEY, it).apply()
+            prefs.edit { putString(KEY, it) }
         }
     }
 

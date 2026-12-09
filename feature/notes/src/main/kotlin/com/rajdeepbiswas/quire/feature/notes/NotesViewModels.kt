@@ -122,7 +122,6 @@ class NoteEditorViewModel @AssistedInject constructor(
             val s = _state.value
             appScope.launch { notes.save(id, s.title, s.blocks) }
         }
-        super.onCleared()
     }
 
 }

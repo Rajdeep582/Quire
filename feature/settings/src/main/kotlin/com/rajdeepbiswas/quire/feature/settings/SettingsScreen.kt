@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.feature.settings
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.FlowRow
 import android.Manifest
 import android.os.Build
@@ -153,7 +154,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                     SyncState.Error -> stringResource(R.string.settings_sync_error)
                     SyncState.Idle -> st.lastSuccessAtMillis?.let { stringResource(R.string.settings_sync_last, relativeAgo(it, state.nowMillis)) } ?: stringResource(R.string.settings_sync_never)
                 },
-                subtitle = if (st.pendingChanges > 0) stringResource(R.string.settings_sync_pending, st.pendingChanges) else null,
+                subtitle = if (st.pendingChanges > 0) pluralStringResource(R.plurals.settings_sync_pending, st.pendingChanges, st.pendingChanges) else null,
                 icon = when (st.state) { SyncState.Offline -> QuireIcons.CloudOff; SyncState.Error -> QuireIcons.Warning; else -> QuireIcons.Cloud },
             ) { QuireButton(stringResource(R.string.settings_sync_now), viewModel::syncNow, variant = ButtonVariant.Secondary, loading = st.state == SyncState.Syncing) }
 
@@ -196,7 +197,7 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     }
     state.pendingSignOut?.let { count ->
         QuireDialog(
-            stringResource(R.string.settings_sign_out_pending_title), stringResource(R.string.settings_sign_out_pending_body, count),
+            stringResource(R.string.settings_sign_out_pending_title), pluralStringResource(R.plurals.settings_sign_out_pending_body, count, count),
             stringResource(R.string.settings_sign_out_anyway), { viewModel.signOut(force = true) }, viewModel::dismissSignOut,
             dismissLabel = stringResource(R.string.settings_cancel), destructive = true,
         )

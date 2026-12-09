@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.notifications
 
+import android.os.Build
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -21,7 +22,8 @@ interface AlarmGateway {
 class AndroidAlarmGateway @Inject constructor(@ApplicationContext private val context: Context) : AlarmGateway {
     private val am = context.getSystemService(AlarmManager::class.java)
 
-    override fun canScheduleExact(): Boolean = am.canScheduleExactAlarms()
+    // Exact alarms need no permission before Android 12 (minSdk is 30).
+    override fun canScheduleExact(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
 
     override fun schedule(fire: Fire, requestCode: Int) {
         val op = FireReceiver.pendingIntent(context, fire, requestCode)

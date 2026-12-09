@@ -85,7 +85,7 @@ fun NotesRoute(viewModel: NotesViewModel = hiltViewModel()) {
                 }
             }
         }
-        QuickCaptureButton({ navigator.navigate(CreateKey("note")) }, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+        QuickCaptureButton({ navigator.navigate(CreateKey("note")) }, Modifier.align(Alignment.BottomEnd).padding(20.dp), description = "New note")
         QuireSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
     }
 }

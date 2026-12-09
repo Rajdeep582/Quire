@@ -139,7 +139,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
             }
             item { Spacer(Modifier.height(96.dp)) }
         }
-        QuickCaptureButton({ navigator.capture() }, Modifier.align(Alignment.BottomEnd).padding(20.dp))
+        QuickCaptureButton({ navigator.capture() }, Modifier.align(Alignment.BottomEnd).padding(20.dp), description = "Create task, event or note")
     }
 }
 

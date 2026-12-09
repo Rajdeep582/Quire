@@ -6,6 +6,7 @@ plugins {
 android { namespace = "com.rajdeepbiswas.quire.core.data" }
 
 dependencies {
+    implementation(libs.androidx.core.ktx)
     api(project(":core:common"))
     api(project(":core:model"))
     api(project(":core:domain"))
@@ -16,4 +17,5 @@ dependencies {
     api(project(":core:sync"))
     testImplementation(project(":core:testing"))
     testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.work.testing)
 }

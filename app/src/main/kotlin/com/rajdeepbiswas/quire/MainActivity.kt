@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire
 
+import androidx.core.content.edit
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -52,7 +53,7 @@ class MainActivity : FragmentActivity() {
                 Box(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
                     when (auth) {
                         AuthState.Initializing -> Unit
-                        AuthState.SignedOut -> if (!p.onboarded && !welcomed) WelcomeRoute { uiPrefs.edit().putBoolean("welcomed", true).apply(); welcomed = true } else SignInRoute()
+                        AuthState.SignedOut -> if (!p.onboarded && !welcomed) WelcomeRoute { uiPrefs.edit { putBoolean("welcomed", true) }; welcomed = true } else SignInRoute()
                         is AuthState.SignedIn -> if (!p.onboarded) SetupRoute() else AppShell(entryInstallers, viewModel.launch)
                     }
                 }

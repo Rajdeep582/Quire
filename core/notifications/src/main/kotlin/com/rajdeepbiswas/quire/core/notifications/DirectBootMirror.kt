@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.notifications
 
+import androidx.core.content.edit
 import android.content.Context
 import com.rajdeepbiswas.quire.core.database.entity.ScheduledAlarmEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -20,7 +21,7 @@ class DirectBootMirror @Inject constructor(@ApplicationContext context: Context)
         val value = rows.joinToString("\n") { r ->
             listOf(r.key, r.requestCode, r.ownerId, r.fireAt, r.title, r.body).joinToString("\t") { it.toString().replace("\t", " ").replace("\n", " ") }
         }
-        prefs.edit().putString(KEY, value).apply()
+        prefs.edit { putString(KEY, value) }
     }
 
     fun read(): List<Entry> = prefs.getString(KEY, "").orEmpty().lines().filter { it.isNotBlank() }.mapNotNull { line ->

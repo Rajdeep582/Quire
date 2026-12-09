@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.designsystem.component
 
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -153,7 +154,7 @@ fun QuireSwitch(
         ) {
             Box(
                 Modifier
-                    .offset(x = offset)
+                    .offset { IntOffset(offset.roundToPx(), 0) }
                     .size(20.dp)
                     .clip(QuireTheme.shapes.full)
                     .background(if (enabled) thumb else c.textDisabled),
@@ -182,7 +183,7 @@ fun QuireSegmentedControl(
         val indicatorX by animateDpAsState(segment * selectedIndex, QuireTheme.motion.responsive(), label = "segX")
         Box(
             Modifier
-                .offset(x = indicatorX)
+                .offset { IntOffset(indicatorX.roundToPx(), 0) }
                 .width(segment)
                 .fillMaxHeight()
                 .depth(RoundedSm, Depth.Low)
@@ -222,6 +223,8 @@ fun QuireChip(
     modifier: Modifier = Modifier,
     leadingIcon: QuireIcon? = null,
     enabled: Boolean = true,
+    /** False for rows of toggles (weekdays): a check mark would widen the chip and shift its neighbours. */
+    showCheck: Boolean = true,
 ) {
     val c = QuireTheme.colors
     val bg by animateColorAsState(if (selected) c.inverseSurface else c.background, QuireTheme.motion.standard(), label = "chipBg")
@@ -245,7 +248,7 @@ fun QuireChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val icon = if (selected && leadingIcon == null) com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcons.Check else leadingIcon
+            val icon = if (selected && showCheck && leadingIcon == null) com.rajdeepbiswas.quire.core.designsystem.icon.QuireIcons.Check else leadingIcon
             if (icon != null) QuireIconImage(icon, null, tint = fg, size = 16.dp)
             Text(label, style = QuireTheme.typography.labelLarge, color = fg)
         }

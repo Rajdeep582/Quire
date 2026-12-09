@@ -51,7 +51,7 @@ class CalendarViewModel @Inject constructor(
     settings: SettingsRepository,
     private val clock: Clock,
 ) : ViewModel() {
-    private val ui = MutableStateFlow(CalendarUiState(selected = LocalDate.now(clock.zone()), today = LocalDate.now(clock.zone())))
+    private val ui = MutableStateFlow(CalendarUiState(selected = clock.today(), today = clock.today()))
 
     /** Range loaded = the visible month grid (± a week) so month/week/day all render from one query. */
     private val range = ui.map { s -> s.month.atDay(1).minusDays(7) to s.month.atEndOfMonth().plusDays(7) }
@@ -62,12 +62,12 @@ class CalendarViewModel @Inject constructor(
         tasks.observeTasks(),
         settings.settings,
     ) { u, occ, all, s ->
-        u.copy(occurrences = occ, tasks = all.filter { it.dueDate != null && !it.isDone }, weekStart = s.weekStart, today = LocalDate.now(clock.zone()), loading = false)
+        u.copy(occurrences = occ, tasks = all.filter { it.dueDate != null && !it.isDone }, weekStart = s.weekStart, today = clock.today(), loading = false)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
 
     fun select(date: LocalDate) = ui.update { it.copy(selected = date) }
     fun setView(v: CalendarView) = ui.update { it.copy(view = v) }
-    fun today() = ui.update { it.copy(selected = LocalDate.now(clock.zone())) }
+    fun today() = ui.update { it.copy(selected = clock.today()) }
 
     fun shift(forward: Boolean) = ui.update {
         val n = if (forward) 1L else -1L

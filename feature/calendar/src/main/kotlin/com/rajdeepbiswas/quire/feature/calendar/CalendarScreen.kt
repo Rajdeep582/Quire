@@ -113,6 +113,7 @@ fun CalendarRoute(epochDay: Long?, viewModel: CalendarViewModel = hiltViewModel(
         QuickCaptureButton(
             { navigator.navigate(CreateKey("event", epochDay = state.selected.toEpochDay())) },
             Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            description = "New event, task or note",
         )
     }
 }

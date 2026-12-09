@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.data
 
+import com.rajdeepbiswas.quire.core.testing.TestRepos
 import com.rajdeepbiswas.quire.core.data.repository.EventDraft
 import com.rajdeepbiswas.quire.core.data.repository.TaskDraft
 import com.rajdeepbiswas.quire.core.domain.Fire

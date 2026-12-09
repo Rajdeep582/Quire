@@ -1,6 +1,8 @@
 package com.rajdeepbiswas.quire.core.common
 
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -9,6 +11,8 @@ interface Clock {
     fun nowMillis(): Long
     fun zone(): ZoneId
     fun now(): Instant = Instant.ofEpochMilli(nowMillis())
+    fun localNow(): LocalDateTime = LocalDateTime.ofInstant(now(), zone())
+    fun today(): LocalDate = localNow().toLocalDate()
 }
 
 class SystemClock @Inject constructor() : Clock {

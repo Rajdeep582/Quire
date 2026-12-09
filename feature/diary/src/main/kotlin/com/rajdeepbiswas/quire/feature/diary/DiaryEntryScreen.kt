@@ -81,10 +81,10 @@ fun DiaryEntryRoute(viewModel: DiaryEntryViewModel) {
                 QuireIconButton(QuireIcons.Edit, "Edit", viewModel::edit)
             }
         }
-        Crossfade(state.id to state.editing, label = "entry") { _ ->
+        Crossfade(state.id to state.editing, label = "entry") { (shownId, editing) ->
             PageSurface(
-                Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).pointerInput(state.id, state.editing) {
-                    if (!state.editing) {
+                Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).pointerInput(shownId, editing) {
+                    if (!editing) {
                         var total = 0f
                         detectHorizontalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
                             if (total < -120) state.nextId?.let(viewModel::open)
@@ -94,10 +94,10 @@ fun DiaryEntryRoute(viewModel: DiaryEntryViewModel) {
                 },
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    JournalDateHeader(state.date, LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).takeIf { state.id == null } ?: "${DiaryRepository.countWords(p.body)} words", mood = p.mood)
+                    JournalDateHeader(state.date, LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).takeIf { shownId == null } ?: "${DiaryRepository.countWords(p.body)} words", mood = p.mood)
                     if (state.conflict) Text("Conflicted copy — this version was edited on two devices at once. Keep or delete it.", style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.warning)
-                    if (state.editing) {
-                        PaperField(p.title, { t -> viewModel.update { it.copy(title = t) } }, bodyStyle.copy(fontSize = bodyStyle.fontSize * 1.25f), "Title (optional)", true)
+                    if (editing) {
+                        PaperField(p.title, { t -> viewModel.update { it.copy(title = t) } }, bodyStyle.copy(fontSize = bodyStyle.fontSize * 1.25f), "Title (optional)", true, Modifier.fillMaxWidth())
                         PaperField(p.body, { t -> viewModel.update { it.copy(body = t) } }, bodyStyle, "Dear diary…", false, Modifier.fillMaxWidth().height(480.dp))
                     } else {
                         if (p.title.isNotBlank()) Text(p.title, style = bodyStyle.copy(fontSize = bodyStyle.fontSize * 1.25f))
@@ -149,7 +149,7 @@ fun DiaryEntryRoute(viewModel: DiaryEntryViewModel) {
 }
 
 @Composable
-private fun PaperField(value: String, onChange: (String) -> Unit, style: TextStyle, placeholder: String, singleLine: Boolean, modifier: Modifier = Modifier.fillMaxWidth()) {
+private fun PaperField(value: String, onChange: (String) -> Unit, style: TextStyle, placeholder: String, singleLine: Boolean, modifier: Modifier = Modifier) {
     BasicTextField(
         value, onChange, modifier, textStyle = style, singleLine = singleLine, cursorBrush = SolidColor(QuireTheme.colors.paperText),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

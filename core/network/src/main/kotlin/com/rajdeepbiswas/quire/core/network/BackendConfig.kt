@@ -1,5 +1,6 @@
 package com.rajdeepbiswas.quire.core.network
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -40,7 +41,7 @@ object BackendConfig {
     fun saveUrl(context: Context, value: String): Boolean {
         if (!isValidUrl(value)) return false
         val v = origin(value)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_URL, v).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) { putString(KEY_URL, v) }
         runtimeUrl = v
         return true
     }
