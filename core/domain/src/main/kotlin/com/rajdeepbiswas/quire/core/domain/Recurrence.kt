@@ -78,7 +78,7 @@ object Recurrence {
         val out = mutableListOf<LocalDate>()
         var produced = 0
         var scanned = 0
-        val seq = candidates(rule, start).iterator()
+        val seq = candidates(rule, start, from).iterator()
         while (seq.hasNext() && scanned++ < MAX_SCAN) {
             val d = seq.next()
             if (rule.until != null && d.isAfter(rule.until)) break
@@ -99,24 +99,38 @@ object Recurrence {
     fun instants(rule: RRule, start: LocalDateTime, zone: ZoneId, from: LocalDate, to: LocalDate): List<ZonedDateTime> =
         dates(rule, start.toLocalDate(), from, to).map { ZonedDateTime.of(it, start.toLocalTime(), zone) }
 
-    private fun candidates(rule: RRule, start: LocalDate): Sequence<LocalDate> = sequence {
+    private fun candidates(rule: RRule, start: LocalDate, from: LocalDate): Sequence<LocalDate> = sequence {
         when (rule.freq) {
             RRule.Freq.DAILY -> {
-                var d = start
+                val step = rule.interval.toLong().coerceAtLeast(1L)
+                var d = if (rule.byMonth.isEmpty() && rule.count == null && start.isBefore(from)) {
+                    val daysBehind = java.time.temporal.ChronoUnit.DAYS.between(start, from)
+                    start.plusDays((daysBehind / step) * step)
+                } else {
+                    start
+                }
                 while (true) {
                     if (matchesMonth(rule, d)) yield(d)
-                    d = d.plusDays(rule.interval.toLong())
+                    d = d.plusDays(step)
                 }
             }
             RRule.Freq.WEEKLY -> {
+                val step = rule.interval.toLong().coerceAtLeast(1L)
                 val days = rule.byDay.map { it.day }.ifEmpty { listOf(start.dayOfWeek) }.sortedBy { it.value }
-                var weekStart = start.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                val baseWeek = start.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                var weekStart = if (rule.byMonth.isEmpty() && rule.count == null && baseWeek.isBefore(from)) {
+                    val targetWeek = from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    val weeksBehind = java.time.temporal.ChronoUnit.WEEKS.between(baseWeek, targetWeek).coerceAtLeast(0L)
+                    baseWeek.plusWeeks((weeksBehind / step) * step)
+                } else {
+                    baseWeek
+                }
                 while (true) {
                     for (day in days) {
                         val d = weekStart.plusDays((day.value - 1).toLong())
                         if (matchesMonth(rule, d)) yield(d)
                     }
-                    weekStart = weekStart.plusWeeks(rule.interval.toLong())
+                    weekStart = weekStart.plusWeeks(step)
                 }
             }
             RRule.Freq.MONTHLY -> {

@@ -46,7 +46,7 @@ data class TasksUiState(
     val lists: List<TaskList> = emptyList(),
     val sections: List<Pair<TaskGroup, List<Task>>> = emptyList(),
     val selection: Set<String> = emptySet(),
-    val today: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.ofEpochDay(0L),
 )
 
 sealed interface TasksEffect {
@@ -61,6 +61,7 @@ class TasksViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
     private val ui = MutableStateFlow(TasksUiState())
+    private var appliedInitialFilter: TaskFilter? = null
 
     val state: StateFlow<TasksUiState> = combine(tasks.observeTasks(), tasks.observeLists(), ui) { all, lists, u ->
         val now = Instant.ofEpochMilli(clock.nowMillis()).atZone(clock.zone()).toLocalDateTime()
@@ -68,13 +69,19 @@ class TasksViewModel @Inject constructor(
         val grouped = TaskGrouping.group(scoped, now)
         val sections = u.filter.groups.map { g ->
             val items = grouped.of(g)
-            g to if (u.sort == TaskSort.Priority) items.sortedWith(compareBy<Task> { it.priority.stored }.thenBy { it.dueDate }) else items
+            g to if (u.sort == TaskSort.Priority) items.sortedWith(compareBy<Task> { it.priority.stored }.thenBy(nullsLast()) { it.dueDate }.thenBy(nullsLast()) { it.dueTime }) else items
         }.filter { it.second.isNotEmpty() }
         u.copy(loading = false, lists = lists, sections = sections, today = now.toLocalDate())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUiState())
 
     private val _effects = Channel<TasksEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
+
+    fun applyInitialFilterIfNeeded(f: TaskFilter) {
+        if (appliedInitialFilter == f) return
+        appliedInitialFilter = f
+        setFilter(f)
+    }
 
     fun setFilter(f: TaskFilter) = ui.update { it.copy(filter = f, selection = emptySet()) }
     fun setSort(s: TaskSort) = ui.update { it.copy(sort = s) }

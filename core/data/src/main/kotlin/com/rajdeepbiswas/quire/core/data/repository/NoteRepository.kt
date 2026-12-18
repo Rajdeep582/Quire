@@ -13,6 +13,7 @@ import com.rajdeepbiswas.quire.core.sync.LocalWriter
 import com.rajdeepbiswas.quire.core.sync.adapter.NoteLinkSyncAdapter
 import com.rajdeepbiswas.quire.core.sync.adapter.NoteSyncAdapter
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -32,7 +33,10 @@ class NoteRepository @Inject constructor(
 
     /** Notes that mention [targetId] (a task or event) — shown as backlinks. */
     fun observeBacklinks(targetId: String): Flow<List<String>> =
-        dao.observeLinks(targetId).map { links -> links.filter { it.targetId == targetId }.map { it.noteId } }
+        combine(dao.observeLinks(targetId), dao.observeAll()) { links, notes ->
+            val activeNoteIds = notes.asSequence().map { it.id }.toSet()
+            links.filter { it.targetId == targetId && it.noteId in activeNoteIds }.map { it.noteId }
+        }
 
     suspend fun create(title: String = "", blocks: List<NoteBlock> = emptyList()): String {
         val now = clock.nowMillis()
@@ -49,8 +53,17 @@ class NoteRepository @Inject constructor(
     }
 
     suspend fun setPinned(id: String, pinned: Boolean) = update(id) { it.copy(pinned = pinned) }
-    suspend fun delete(id: String) = update(id) { it.copy(deletedAt = clock.nowMillis()) }
-    suspend fun restore(id: String) = update(id) { it.copy(deletedAt = null) }
+    suspend fun delete(id: String) {
+        val now = clock.nowMillis()
+        dao.observeLinks(id).first().filter { it.noteId == id }.forEach {
+            writer.save(linkAdapter, it, it.copy(deletedAt = now, updatedAt = now))
+        }
+        update(id) { it.copy(deletedAt = now) }
+    }
+    suspend fun restore(id: String) {
+        update(id) { it.copy(deletedAt = null) }
+        rows.getNote(id)?.let { syncLinks(id, parseNoteBody(it.body).blocks) }
+    }
 
     private suspend fun update(id: String, change: (NoteEntity) -> NoteEntity) {
         val before = rows.getNote(id) ?: return

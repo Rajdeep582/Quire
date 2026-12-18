@@ -14,7 +14,7 @@ object DailyBrief {
     fun compose(now: ZonedDateTime, grouped: GroupedTasks, todayEvents: List<EventOccurrence>): String {
         val parts = mutableListOf<String>()
         val timed = todayEvents.filter { !it.allDay && it.start != null }
-        val upcoming = timed.filter { it.end?.isAfter(now) ?: it.start!!.isAfter(now) }
+        val upcoming = timed.filter { it.start!!.isAfter(now) }
         val tasksLeft = grouped.today.size
         parts += when {
             tasksLeft == 0 && upcoming.isEmpty() -> "Nothing scheduled for the rest of today."

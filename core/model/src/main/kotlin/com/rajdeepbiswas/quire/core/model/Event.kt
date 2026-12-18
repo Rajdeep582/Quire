@@ -36,6 +36,7 @@ data class EventOccurrence(
     val endDateExclusive: LocalDate,
     val color: String?,
     val recurring: Boolean,
+    val description: String? = null,
 )
 
 enum class EditScope { This, ThisAndFollowing, All }
@@ -53,4 +54,5 @@ data class EventOverride(
     val end: ZonedDateTime? = null,
     val startDate: LocalDate? = null,
     val endDate: LocalDate? = null,
+    val allDay: Boolean? = null,
 )

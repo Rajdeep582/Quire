@@ -2,6 +2,7 @@ package com.rajdeepbiswas.quire.feature.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rajdeepbiswas.quire.core.common.ApplicationScope
 import com.rajdeepbiswas.quire.core.common.Clock
 import com.rajdeepbiswas.quire.core.data.repository.NoteRepository
 import com.rajdeepbiswas.quire.core.data.repository.TaskRepository
@@ -15,6 +16,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,7 +31,8 @@ data class TaskDetailUiState(
     val lists: List<TaskList> = emptyList(),
     val tags: List<Tag> = emptyList(),
     val backlinks: List<Note> = emptyList(),
-    val today: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.ofEpochDay(0L),
+    val nowMillis: Long = 0L,
 )
 
 @HiltViewModel(assistedFactory = TaskDetailViewModel.Factory::class)
@@ -38,6 +41,7 @@ class TaskDetailViewModel @AssistedInject constructor(
     private val tasks: TaskRepository,
     notes: NoteRepository,
     private val clock: Clock,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -47,10 +51,10 @@ class TaskDetailViewModel @AssistedInject constructor(
     val state: StateFlow<TaskDetailUiState> = combine(
         tasks.observeDetail(id), tasks.observeLists(), tasks.observeTags(), notes.observeBacklinks(id), notes.observeAll(),
     ) { d, lists, tags, linkIds, allNotes ->
-        TaskDetailUiState(false, d, lists, tags, allNotes.filter { it.id in linkIds }, clock.today())
+        TaskDetailUiState(false, d, lists, tags, allNotes.filter { it.id in linkIds }, clock.today(), clock.nowMillis())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskDetailUiState())
 
-    private fun go(block: suspend () -> Unit) { viewModelScope.launch { block() } }
+    private fun go(block: suspend () -> Unit) { appScope.launch { block() } }
 
     fun setDone(done: Boolean) = go { tasks.setDone(id, done) }
     fun rename(title: String) = go { if (title.isNotBlank()) tasks.rename(id, title) }

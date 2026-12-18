@@ -18,4 +18,17 @@ object Ids {
         for (i in 8 until 16) lsb = (lsb shl 8) or (bytes[i].toLong() and 0xFF)
         return UUID(msb, lsb).toString()
     }
+
+    /** Deterministic UUIDv5-style id from [seed] so concurrent offline devices converge on the same row. */
+    fun deterministicId(seed: String): String {
+        val hash = java.security.MessageDigest.getInstance("SHA-1").digest(seed.toByteArray(Charsets.UTF_8))
+        val bytes = hash.copyOf(16)
+        bytes[6] = ((bytes[6].toInt() and 0x0F) or 0x50).toByte()
+        bytes[8] = ((bytes[8].toInt() and 0x3F) or 0x80).toByte()
+        var msb = 0L
+        var lsb = 0L
+        for (i in 0 until 8) msb = (msb shl 8) or (bytes[i].toLong() and 0xFF)
+        for (i in 8 until 16) lsb = (lsb shl 8) or (bytes[i].toLong() and 0xFF)
+        return UUID(msb, lsb).toString()
+    }
 }

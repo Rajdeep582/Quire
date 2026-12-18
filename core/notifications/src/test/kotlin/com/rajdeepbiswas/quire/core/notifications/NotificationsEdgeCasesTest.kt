@@ -62,7 +62,7 @@ class NotificationsEdgeCasesTest {
     private val events = EventRepository(db.event(), db.syncRows(), db.reminder(), EventSyncAdapter(db), EventOverrideSyncAdapter(db), ReminderSyncAdapter(db), writer, clock)
     private val alarms = AlarmRepository(db.alarm(), db.syncRows(), AlarmSyncAdapter(db), writer, clock)
     private val settings = SettingsRepository(db.settings(), db.syncRows(), SettingsSyncedSyncAdapter(db), writer, { "u" }, clock)
-    private val source = SchedulingSource(db.taskDao(), db.taskExtras(), db.reminder(), db.event(), db.alarm(), db.settings(), db.scheduledAlarm(), events, settings)
+    private val source = SchedulingSource(db.taskDao(), db.taskExtras(), db.reminder(), db.event(), db.alarm(), db.settings(), db.scheduledAlarm(), events, settings, alarms)
     private val gateway = FakeGateway()
     private val mirror = DirectBootMirror(context)
     private val scheduler = ReminderScheduler(source, gateway, mirror, clock, CoroutineScope(Dispatchers.Unconfined))
@@ -112,9 +112,8 @@ class NotificationsEdgeCasesTest {
         scheduler.snooze(Fire.Kind.TaskReminder, "task-1", "Call", "Now", DeliveryMode.Notification, 15)
         assertEquals(1, db.scheduledAlarm().all().size)
 
-        // Simulates SystemEventsReceiver non-DATE_CHANGED flow: cancelAll() then reconcile().
-        scheduler.cancelAll()
-        scheduler.reconcile(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        // Simulates SystemEventsReceiver non-DATE_CHANGED flow: rearmSystemChange().
+        scheduler.rearmSystemChange(android.content.Intent.ACTION_TIMEZONE_CHANGED, forceRearm = true)
 
         assertEquals(1, gateway.scheduled.size)
         assertEquals(Fire.Kind.Snooze, gateway.scheduled.values.single().kind)

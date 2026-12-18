@@ -135,7 +135,7 @@ fun TimeGrid(
                         }
                     }
                     if (d == today) {
-                        val now = LocalTime.now()
+                        val now = state.nowTime
                         Box(Modifier.offset(y = HOUR * ((now.hour * 60 + now.minute) / 60f)).fillMaxWidth().height(2.dp).background(c.overdue))
                     }
                 }

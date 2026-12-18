@@ -89,6 +89,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.TextStyle
 import javax.inject.Inject
@@ -106,7 +107,7 @@ object AlarmsEntries {
     }
 }
 
-data class AlarmsUiState(val loading: Boolean = true, val alarms: List<Alarm> = emptyList(), val now: ZonedDateTime = ZonedDateTime.now()) {
+data class AlarmsUiState(val loading: Boolean = true, val alarms: List<Alarm> = emptyList(), val now: ZonedDateTime = Instant.EPOCH.atZone(ZoneId.of("UTC"))) {
     val next: Pair<Alarm, ZonedDateTime>? get() = alarms.mapNotNull { a -> OccurrenceResolver.nextAlarm(a, now)?.let { a to it } }.minByOrNull { it.second }
 }
 
@@ -117,8 +118,9 @@ class AlarmsViewModel @Inject constructor(private val repo: AlarmRepository, pri
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmsUiState())
     fun setEnabled(a: Alarm, on: Boolean) = viewModelScope.launch { repo.setEnabled(a.id, on) }
     fun skipNext(a: Alarm) = viewModelScope.launch {
+        val activeSkip = a.skipNextDate?.takeUnless { it.isBefore(state.value.now.toLocalDate()) }
         val next = OccurrenceResolver.nextAlarm(a, state.value.now)?.toLocalDate()
-        repo.skipNext(a.id, if (a.skipNextDate != null) null else next)
+        repo.skipNext(a.id, if (activeSkip != null) null else next)
     }
     fun delete(a: Alarm) = viewModelScope.launch { repo.delete(a.id) }
     fun restore(id: String) = viewModelScope.launch { repo.restore(id) }
@@ -156,13 +158,14 @@ fun AlarmsRoute(viewModel: AlarmsViewModel = hiltViewModel()) {
                                 Format.time(a.time), style = QuireTheme.typography.display.copy(fontSize = 40.sp),
                                 color = if (a.enabled) QuireTheme.colors.textPrimary else QuireTheme.colors.textTertiary,
                             )
+                            val activeSkip = a.skipNextDate?.takeUnless { it.isBefore(state.now.toLocalDate()) }
                             Text(
-                                listOf(a.label.ifBlank { null }, AlarmRepository.describeDays(a.days), a.skipNextDate?.let { "skipping ${Format.day(it, state.now.toLocalDate())}" }).filterNotNull().joinToString(" · "),
+                                listOf(a.label.ifBlank { null }, AlarmRepository.describeDays(a.days), activeSkip?.let { "skipping ${Format.day(it, state.now.toLocalDate())}" }).filterNotNull().joinToString(" · "),
                                 style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary,
                             )
                             if (a.enabled && a.days.isNotEmpty()) {
                                 Text(
-                                    if (a.skipNextDate != null) "Undo skip" else "Skip next", style = QuireTheme.typography.labelMedium, color = QuireTheme.colors.accent,
+                                    if (activeSkip != null) "Undo skip" else "Skip next", style = QuireTheme.typography.labelMedium, color = QuireTheme.colors.accent,
                                     modifier = Modifier.clickable { viewModel.skipNext(a) }.padding(vertical = 4.dp),
                                 )
                             }
@@ -246,12 +249,14 @@ fun AlarmEditorRoute(viewModel: AlarmEditorViewModel) {
             Text(AlarmRepository.describeDays(a.days), style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = QuireTheme.spacing.screen, vertical = 6.dp))
             QuireTextField(a.label, { l -> viewModel.update { it.copy(label = l) } }, Modifier.fillMaxWidth().padding(horizontal = QuireTheme.spacing.screen, vertical = 8.dp), placeholder = "Label", leadingIcon = QuireIcons.Tag)
             SettingRow("Sound", icon = QuireIcons.BellRing, subtitle = soundName, onClick = {
-                picker.launch(
-                    Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, a.soundUri?.let(Uri::parse)),
-                )
+                runCatching {
+                    picker.launch(
+                        Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, a.soundUri?.let(Uri::parse)),
+                    )
+                }
             })
             SettingRow("Vibrate", icon = QuireIcons.Adjust, trailing = { QuireSwitch(a.vibrate, { v -> viewModel.update { it.copy(vibrate = v) } }) })
             SectionHeader("Snooze length")

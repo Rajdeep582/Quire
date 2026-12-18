@@ -75,7 +75,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * - Back on another tab's main screen goes Home; Back on Home leaves the app.
  */
 @Composable
-fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<Launch?>) {
+fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<Launch?>, todayEpochDay: () -> Long) {
     val stacks: Map<TopLevel, NavBackStack<NavKey>> = mapOf(
         TopLevel.Home to rememberNavBackStack(HomeKey),
         TopLevel.Tasks to rememberNavBackStack(TasksKey()),
@@ -95,7 +95,7 @@ fun AppShell(installers: Set<EntryProviderInstaller>, launch: MutableStateFlow<L
                     else -> "task"
                 }
                 // Home's quick add schedules for today by default; elsewhere the user picks.
-                navigate(CreateKey(type = type, epochDay = if (current == TopLevel.Home && text.isBlank()) java.time.LocalDate.now().toEpochDay() else null, text = text))
+                navigate(CreateKey(type = type, epochDay = if (current == TopLevel.Home && text.isBlank()) todayEpochDay() else null, text = text))
             }
 
             override fun navigate(key: NavKey) {

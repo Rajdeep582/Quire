@@ -191,6 +191,11 @@ class TaskRepository @Inject constructor(
                 reminderOffsetsMin = reminderDao.forOwner(id).mapNotNull { it.offsetMin },
             ),
         )
+        extras.subtasks(id).forEach { st ->
+            val now = clock.nowMillis()
+            writer.save(subtaskAdapter, null, SubtaskEntity(Ids.newId(now), newId, st.title, false, st.sortOrder, now, now))
+        }
+        extras.taskTags(id).forEach { tt -> setTag(newId, tt.tagId, true) }
         return newId
     }
 
@@ -222,13 +227,17 @@ class TaskRepository @Inject constructor(
     suspend fun deleteList(id: String) = updateRow(listAdapter, rows.getTaskList(id)) { it.copy(deletedAt = clock.nowMillis(), updatedAt = clock.nowMillis()) }
 
     suspend fun createTag(name: String): String {
+        val clean = name.trim().removePrefix("#").trim()
+        if (clean.isBlank()) return ""
+        extras.findTagByName(clean)?.let { return it.id }
         val now = clock.nowMillis()
         val id = Ids.newId(now)
-        writer.save(tagAdapter, null, TagEntity(id, name.trim().removePrefix("#"), null, now, now))
+        writer.save(tagAdapter, null, TagEntity(id, clean, null, now, now))
         return id
     }
 
     suspend fun setTag(taskId: String, tagId: String, on: Boolean) {
+        if (tagId.isBlank()) return
         val existing = extras.findTaskTag(taskId, tagId)
         val now = clock.nowMillis()
         when {

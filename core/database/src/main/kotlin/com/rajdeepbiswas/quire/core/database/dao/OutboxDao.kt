@@ -11,7 +11,7 @@ interface OutboxDao {
     @Insert
     suspend fun insert(op: OutboxEntity)
 
-    @Query("SELECT * FROM outbox ORDER BY created_at, op_id LIMIT :limit")
+    @Query("SELECT * FROM outbox WHERE last_error IS NULL OR last_error NOT IN ('clock_skew', 'conflict') ORDER BY created_at, op_id LIMIT :limit")
     suspend fun oldest(limit: Int): List<OutboxEntity>
 
     @Query("DELETE FROM outbox WHERE op_id IN (:ids)")

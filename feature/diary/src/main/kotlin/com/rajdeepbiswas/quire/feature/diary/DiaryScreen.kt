@@ -255,7 +255,7 @@ private fun DiaryHome(state: DiaryUiState, vm: DiaryViewModel) {
             if (state.entries.isEmpty()) {
                 item { Text(stringResource(R.string.diary_empty_body), style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textTertiary, modifier = Modifier.padding(8.dp)) }
             }
-            items(state.visible, key = { it.id }) { e -> EntryCard(e) { navigator.navigate(DiaryEntryKey(id = e.id, edit = false)) } }
+            items(state.visible, key = { it.id }) { e -> EntryCard(e, state.zone) { navigator.navigate(DiaryEntryKey(id = e.id, edit = false)) } }
             item { Spacer(Modifier.height(48.dp)) }
         }
     }
@@ -263,11 +263,11 @@ private fun DiaryHome(state: DiaryUiState, vm: DiaryViewModel) {
 }
 
 @Composable
-private fun EntryCard(e: DiaryEntry, onClick: () -> Unit) {
+private fun EntryCard(e: DiaryEntry, zone: java.time.ZoneId, onClick: () -> Unit) {
     val font = fontOf(e.font)
     PageSurface(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            JournalDateHeader(e.date, e.createdAt.atZone(java.time.ZoneId.systemDefault()).toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), mood = e.mood)
+            JournalDateHeader(e.date, e.createdAt.atZone(zone).toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), mood = e.mood)
             if (e.title.isNotBlank()) Text(e.title, style = QuireTheme.typography.titleMedium.copy(fontFamily = font.family), color = QuireTheme.colors.paperText)
             Text(e.body, style = QuireTheme.typography.reading.copy(fontFamily = font.family), color = QuireTheme.colors.paperText, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

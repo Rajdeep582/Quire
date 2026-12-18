@@ -4,6 +4,11 @@ import com.rajdeepbiswas.quire.core.datastore.PreferencesDataSource
 import com.rajdeepbiswas.quire.core.model.AccentPreference
 import com.rajdeepbiswas.quire.core.model.ThemePreference
 import com.rajdeepbiswas.quire.core.model.UserPreferences
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -18,4 +23,16 @@ class PreferencesRepository @Inject constructor(private val source: PreferencesD
     suspend fun addRecentSearch(q: String) = source.addRecentSearch(q)
     suspend fun clearRecentSearches() = source.clearRecentSearches()
     suspend fun clearDeviceSettings() = source.clear()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class PreferencesCleanupModule {
+    @Binds @IntoSet abstract fun cleanup(impl: PreferencesCleanup): SessionCleanup
+}
+
+class PreferencesCleanup @Inject constructor(private val prefs: PreferencesRepository) : SessionCleanup {
+    override suspend fun onSignOut() {
+        prefs.clearDeviceSettings()
+    }
 }

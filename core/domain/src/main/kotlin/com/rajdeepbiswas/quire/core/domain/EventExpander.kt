@@ -29,19 +29,38 @@ object EventExpander {
                 val endEx = e.endDate ?: start.plusDays(1)
                 val span = (endEx.toEpochDay() - start.toEpochDay()).coerceAtLeast(1)
                 val dates = if (rule == null) listOf(start) else Recurrence.dates(rule, start, from.minusDays(span - 1), to)
+                val seen = HashSet<Long>()
                 for (d in dates) {
                     val key = d.toEpochDay()
+                    seen += key
                     val ov = ovs[key]
                     if (ov?.cancelled == true) continue
+                    if (ov?.allDay == false && ov.start != null) {
+                        val s = ov.start!!.withZoneSameInstant(zone)
+                        val en = (ov.end ?: ov.start!!.plusHours(1)).withZoneSameInstant(zone)
+                        add(out, e, key, ov, s, en, from, to, rule != null)
+                        continue
+                    }
                     val s = ov?.startDate ?: d
                     val en = ov?.endDate ?: s.plusDays(span)
                     if (en <= from || s > to) continue
-                    out += EventOccurrence(e.id, key, ov?.title ?: e.title, ov?.location ?: e.location, true, null, null, s, en, e.color, rule != null)
+                    out += EventOccurrence(e.id, key, ov?.title ?: e.title, ov?.location ?: e.location, true, null, null, s, en, e.color, rule != null, ov?.description ?: e.description)
                 }
                 // Moved overrides whose original date is outside the window but new date inside.
-                byEvent[e.id].orEmpty().filter { !it.cancelled && it.startDate != null && out.none { o -> o.eventId == e.id && o.originalStart == it.originalStart } }
-                    .filter { it.startDate!! <= to && (it.endDate ?: it.startDate!!.plusDays(1)) > from }
-                    .forEach { ov -> out += EventOccurrence(e.id, ov.originalStart, ov.title ?: e.title, ov.location ?: e.location, true, null, null, ov.startDate!!, ov.endDate ?: ov.startDate!!.plusDays(1), e.color, true) }
+                byEvent[e.id].orEmpty().filter { !it.cancelled && it.originalStart !in seen }
+                    .forEach { ov ->
+                        if (ov.allDay == false && ov.start != null) {
+                            val s = ov.start!!.withZoneSameInstant(zone)
+                            val en = (ov.end ?: ov.start!!.plusHours(1)).withZoneSameInstant(zone)
+                            add(out, e, ov.originalStart, ov, s, en, from, to, true)
+                        } else if (ov.startDate != null) {
+                            val s = ov.startDate!!
+                            val en = ov.endDate ?: s.plusDays(span)
+                            if (s <= to && en > from) {
+                                out += EventOccurrence(e.id, ov.originalStart, ov.title ?: e.title, ov.location ?: e.location, true, null, null, s, en, e.color, true, ov.description ?: e.description)
+                            }
+                        }
+                    }
             } else {
                 val start = e.start ?: continue
                 val end = e.end ?: start.plusHours(1)
@@ -58,15 +77,31 @@ object EventExpander {
                     seen += key
                     val ov = ovs[key]
                     if (ov?.cancelled == true) continue
+                    if (ov?.allDay == true) {
+                        val sDate = ov.startDate ?: inst.withZoneSameInstant(zone).toLocalDate()
+                        val enDate = ov.endDate ?: sDate.plusDays(1)
+                        if (enDate > from && sDate <= to) {
+                            out += EventOccurrence(e.id, key, ov.title ?: e.title, ov.location ?: e.location, true, null, null, sDate, enDate, e.color, rule != null, ov.description ?: e.description)
+                        }
+                        continue
+                    }
                     val s = (ov?.start ?: inst).withZoneSameInstant(zone)
                     val en = (ov?.end ?: ov?.start?.plus(dur) ?: inst.plus(dur)).withZoneSameInstant(zone)
                     add(out, e, key, ov, s, en, from, to, rule != null)
                 }
                 if (rule != null) {
-                    ovs.values.filter { !it.cancelled && it.start != null && it.originalStart !in seen }.forEach { ov ->
-                        val s = ov.start!!.withZoneSameInstant(zone)
-                        val en = (ov.end ?: ov.start!!.plus(dur)).withZoneSameInstant(zone)
-                        add(out, e, ov.originalStart, ov, s, en, from, to, true)
+                    ovs.values.filter { !it.cancelled && it.originalStart !in seen }.forEach { ov ->
+                        if (ov.allDay == true && ov.startDate != null) {
+                            val sDate = ov.startDate!!
+                            val enDate = ov.endDate ?: sDate.plusDays(1)
+                            if (enDate > from && sDate <= to) {
+                                out += EventOccurrence(e.id, ov.originalStart, ov.title ?: e.title, ov.location ?: e.location, true, null, null, sDate, enDate, e.color, true, ov.description ?: e.description)
+                            }
+                        } else if (ov.start != null) {
+                            val s = ov.start!!.withZoneSameInstant(zone)
+                            val en = (ov.end ?: ov.start!!.plus(dur)).withZoneSameInstant(zone)
+                            add(out, e, ov.originalStart, ov, s, en, from, to, true)
+                        }
                     }
                 }
             }
@@ -81,7 +116,7 @@ object EventExpander {
         val sd = s.toLocalDate()
         val lastDay = if (en.toLocalTime() == java.time.LocalTime.MIDNIGHT && en.toLocalDate() > sd) en.toLocalDate().minusDays(1) else en.toLocalDate()
         if (lastDay < from || sd > to) return
-        out += EventOccurrence(e.id, key, ov?.title ?: e.title, ov?.location ?: e.location, false, s, en, sd, lastDay.plusDays(1), e.color, recurring)
+        out += EventOccurrence(e.id, key, ov?.title ?: e.title, ov?.location ?: e.location, false, s, en, sd, lastDay.plusDays(1), e.color, recurring, ov?.description ?: e.description)
     }
 
     /** Occurrences touching [day] (multi-day events appear on each day they span). */

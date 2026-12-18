@@ -29,12 +29,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.inject.Inject
 
 data class HomeUiState(
     val loading: Boolean = true,
-    val now: ZonedDateTime = ZonedDateTime.now(),
+    val now: ZonedDateTime = Instant.EPOCH.atZone(ZoneId.of("UTC")),
     val grouped: GroupedTasks? = null,
     val todayEvents: List<EventOccurrence> = emptyList(),
     val upcomingEvents: List<EventOccurrence> = emptyList(),
@@ -90,7 +91,11 @@ class HomeViewModel @Inject constructor(
             aiBrief = (extras[3] as String?)?.takeIf { s.aiBrief },
             offline = st.state == SyncState.Offline,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        HomeUiState(now = Instant.ofEpochMilli(clock.nowMillis()).atZone(clock.zone())),
+    )
 
     init {
         // Optional AI wording of the brief (off by default; docs/04-ai.md). Falls back silently.

@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@drawable/quire_ic_calendar"
         android:label="Quire Catalog"
-        android:theme="@style/Theme.QuireCatalog">
+        android:theme="@style/Theme.QuireCatalog"
+        tools:targetApi="37">
         <activity
             android:name=".CatalogActivity"
             android:exported="true">

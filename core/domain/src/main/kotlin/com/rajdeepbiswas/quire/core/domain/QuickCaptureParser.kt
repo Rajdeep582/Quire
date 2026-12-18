@@ -73,7 +73,7 @@ object QuickCaptureParser {
             }
             true
         }
-        take(Regex("\\sremind(?: me)?(?: at time)?(?=\\s)", RegexOption.IGNORE_CASE)) { reminders += 0; true }
+        take(Regex("\\sremind(?!\\s+(?:me\\s+)?to\\b)(?:\\s+me)?(?:\\s+at\\s+time)?(?=\\s)", RegexOption.IGNORE_CASE)) { reminders += 0; true }
 
         // Repeats
         take(Regex("\\s(?:every|each)\\s+(\\d{1,2})(?:st|nd|rd|th)(?=\\s)", RegexOption.IGNORE_CASE)) {
@@ -114,12 +114,15 @@ object QuickCaptureParser {
             true
         }
 
-        // Time range "4-5pm", "16:00-17:30", "from 4 to 5pm"
-        take(Regex("\\s(?:from\\s+)?$TIME\\s*(?:-|–|to)\\s*$TIME(?=\\s)", RegexOption.IGNORE_CASE)) { m ->
-            val endMer = m.groupValues[6]
-            val startMer = m.groupValues[3].ifEmpty { endMer }
-            val s = toTime(m.groupValues[1], m.groupValues[2], startMer)
-            val e = toTime(m.groupValues[4], m.groupValues[5], endMer)
+        // Time range "4-5pm", "16:00-17:30", "from 4 to 5pm" (avoid bare numeric ranges like "chapter 4-5")
+        take(Regex("\\s(?:(from)\\s+)?$TIME\\s*(?:-|–|to)\\s*$TIME(?=\\s)", RegexOption.IGNORE_CASE)) { m ->
+            val hasFrom = m.groupValues[1].isNotEmpty()
+            val hasMinOrMer = listOf(m.groupValues[3], m.groupValues[4], m.groupValues[6], m.groupValues[7]).any { it.isNotEmpty() }
+            if (!hasFrom && !hasMinOrMer) return@take false
+            val endMer = m.groupValues[7]
+            val startMer = m.groupValues[4].ifEmpty { endMer }
+            val s = toTime(m.groupValues[2], m.groupValues[3], startMer)
+            val e = toTime(m.groupValues[5], m.groupValues[6], endMer)
             if (s == null || e == null) return@take false
             time = s; end = e; true
         }
@@ -154,7 +157,11 @@ object QuickCaptureParser {
             take(Regex("\\snext\\s+week(?=\\s)", RegexOption.IGNORE_CASE)) { date = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)); true }
             take(Regex("\\s(?:(next)\\s+|on\\s+)?($WD)(?=\\s)", RegexOption.IGNORE_CASE)) { m ->
                 val dow = WEEKDAYS.getValue(m.groupValues[2].lowercase())
-                date = today.with(TemporalAdjusters.next(dow))
+                date = if (m.groupValues[1].isNotEmpty()) {
+                    today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).with(TemporalAdjusters.nextOrSame(dow))
+                } else {
+                    today.with(TemporalAdjusters.next(dow))
+                }
                 true
             }
             // "12 dec", "dec 12", "12th december"

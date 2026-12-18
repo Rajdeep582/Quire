@@ -24,7 +24,7 @@ class CaptureRepository @Inject constructor(
     fun parse(text: String): QuickCaptureParser.Result = QuickCaptureParser.parse(text, today())
 
     suspend fun save(parsed: QuickCaptureParser.Result, kind: Kind, rawText: String): Created? {
-        val title = parsed.title.ifBlank { rawText.trim() }
+        val title = parsed.title.trim()
         if (title.isBlank()) return null
         val defaults = settings.current()
         return when (kind) {

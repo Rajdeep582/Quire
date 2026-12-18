@@ -103,6 +103,7 @@ internal fun EventOverrideEntity.toModel(zone: ZoneId) = EventOverride(
     end = endUtc?.let { Instant.ofEpochMilli(it).atZone(zone) },
     startDate = startDate?.toDate(),
     endDate = endDate?.toDate(),
+    allDay = allDay,
 )
 
 internal fun AlarmEntity.toModel() = Alarm(

@@ -126,9 +126,12 @@ fun NoteEditorRoute(viewModel: NoteEditorViewModel) {
                     focusAt = pendingFocus?.takeIf { it.first == block.id }?.second,
                     onFocused = { focusedId = block.id; pendingFocus = null },
                     onText = { text ->
+                        val allowRich = block.type != Type.Code
+                        val isMention = allowRich && text.endsWith("@") && text.length > block.text.length &&
+                            (text.length == 1 || text[text.length - 2].isWhitespace())
                         when {
-                            text == "/" -> { slashFor = block.id; replace(blocks.map { if (it.id == block.id) it.copy(text = "") else it }) }
-                            text.endsWith("@") && text.length > block.text.length -> {
+                            allowRich && text == "/" -> { slashFor = block.id; replace(blocks.map { if (it.id == block.id) it.copy(text = "") else it }) }
+                            isMention -> {
                                 mentionFor = block.id; viewModel.searchMentions("")
                                 replace(blocks.map { if (it.id == block.id) it.copy(text = text.dropLast(1)) else it })
                             }

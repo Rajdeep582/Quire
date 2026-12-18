@@ -116,7 +116,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `SettingsViewModel updates theme accent and synced preferences`() = runBlocking {
-        val vm = SettingsViewModel(prefs, repos.settings, authRepo, syncRepo, accountRepo, repos.diary, ReliabilityChecker(context), repos.clock)
+        val vm = SettingsViewModel(prefs, repos.settings, authRepo, syncRepo, accountRepo, repos.diary, ReliabilityChecker(context), repos.clock, appScope)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }
         try {
@@ -140,7 +140,7 @@ class SettingsViewModelTest {
     fun `signOut without force surfaces pending change count when outbox has unsynced writes`() = runBlocking {
         backend.offline = true
         repos.tasks.create(TaskDraft("Offline draft"))
-        val vm = SettingsViewModel(prefs, repos.settings, authRepo, syncRepo, accountRepo, repos.diary, ReliabilityChecker(context), repos.clock)
+        val vm = SettingsViewModel(prefs, repos.settings, authRepo, syncRepo, accountRepo, repos.diary, ReliabilityChecker(context), repos.clock, appScope)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }
         try {
@@ -159,7 +159,7 @@ class SettingsViewModelTest {
     @Test
     fun `export and deleteAccount surface feedback messages cleanly`() = runBlocking {
         repos.tasks.create(TaskDraft("Export item"))
-        val vm = SettingsViewModel(prefs, repos.settings, authRepo, syncRepo, accountRepo, repos.diary, ReliabilityChecker(context), repos.clock)
+        val vm = SettingsViewModel(prefs, repos.settings, authRepo, syncRepo, accountRepo, repos.diary, ReliabilityChecker(context), repos.clock, appScope)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }
         val file = File(context.cacheDir, "settings-export.json")

@@ -201,9 +201,11 @@ private fun LazyListScope.agenda(state: HomeUiState, navigator: Navigator, vm: H
     val timed = (g.today.filter { it.dueTime != null }.map { it.dueTime!!.toSecondOfDay() to (it as Any) } +
         state.todayEvents.filter { !it.allDay }.map { (if (it.date < state.today) 0 else it.start!!.toLocalTime().toSecondOfDay()) to (it as Any) })
         .sortedBy { it.first }
-    val nowSec = state.now.toLocalTime().toSecondOfDay()
     items(timed, key = { (_, x) -> if (x is Task) "tt${x.id}" else (x as EventOccurrence).let { "te${it.eventId}${it.originalStart}" } }) { (sec, x) ->
-        TimelineItem(Format.time(java.time.LocalTime.ofSecondOfDay(sec.toLong())), isNow = sec <= nowSec && (x as? EventOccurrence)?.end?.toLocalTime()?.toSecondOfDay()?.let { it > nowSec } == true) {
+        val occ = x as? EventOccurrence
+        val isNow = occ != null && !occ.allDay && occ.start != null && occ.end != null &&
+            !occ.start!!.isAfter(state.now) && occ.end!!.isAfter(state.now)
+        TimelineItem(Format.time(java.time.LocalTime.ofSecondOfDay(sec.toLong())), isNow = isNow) {
             when (x) {
                 is Task -> HomeTask(x, state.today, false, openTask) { vm.setDone(x, it) }
                 is EventOccurrence -> EventCard(x.title, x.range(), { openEvent(x) }, location = x.location, repeats = x.recurring, emphasized = x == state.next)

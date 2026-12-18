@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -49,7 +50,6 @@ import com.rajdeepbiswas.quire.core.designsystem.theme.DiaryFont
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.navigation.LocalNavigator
 import com.rajdeepbiswas.quire.core.ui.DatePickerSheet
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -94,11 +94,11 @@ fun DiaryEntryRoute(viewModel: DiaryEntryViewModel) {
                 },
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    JournalDateHeader(state.date, LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).takeIf { shownId == null } ?: "${DiaryRepository.countWords(p.body)} words", mood = p.mood)
+                    JournalDateHeader(state.date, state.nowTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).takeIf { shownId == null } ?: "${DiaryRepository.countWords(p.body)} words", mood = p.mood)
                     if (state.conflict) Text("Conflicted copy — this version was edited on two devices at once. Keep or delete it.", style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.warning)
                     if (editing) {
                         PaperField(p.title, { t -> viewModel.update { it.copy(title = t) } }, bodyStyle.copy(fontSize = bodyStyle.fontSize * 1.25f), "Title (optional)", true, Modifier.fillMaxWidth())
-                        PaperField(p.body, { t -> viewModel.update { it.copy(body = t) } }, bodyStyle, "Dear diary…", false, Modifier.fillMaxWidth().height(480.dp))
+                        PaperField(p.body, { t -> viewModel.update { it.copy(body = t) } }, bodyStyle, "Dear diary…", false, Modifier.fillMaxWidth().heightIn(min = 480.dp))
                     } else {
                         if (p.title.isNotBlank()) Text(p.title, style = bodyStyle.copy(fontSize = bodyStyle.fontSize * 1.25f))
                         Text(p.body, style = bodyStyle)
@@ -141,7 +141,7 @@ fun DiaryEntryRoute(viewModel: DiaryEntryViewModel) {
             }
             Spacer(Modifier.height(32.dp))
         }
-        "date" -> DatePickerSheet(state.date, state.date, { d -> d?.let(viewModel::setDate); sheet = null }, { sheet = null }, allowClear = false)
+        "date" -> DatePickerSheet(state.date, state.today, { d -> d?.let(viewModel::setDate); sheet = null }, { sheet = null }, allowClear = false)
     }
     if (confirmDelete) {
         QuireDialog("Delete entry?", "This removes it from all your devices.", "Delete", { confirmDelete = false; viewModel.delete() }, { confirmDelete = false }, destructive = true)

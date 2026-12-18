@@ -108,7 +108,7 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
                 val date = occ?.date ?: event.startDate ?: event.start?.toLocalDate()
                 Text(date?.let(Format::fullDate).orEmpty(), style = QuireTheme.typography.titleMedium, color = QuireTheme.colors.textPrimary)
                 Text(
-                    (occ?.timeLabel() ?: "") + if (!event.allDay && event.zone != ZoneId.systemDefault()) " · ${event.zone.id}" else "",
+                    (occ?.timeLabel() ?: "") + if (!event.allDay && event.zone != state.viewerZone) " · ${event.zone.id}" else "",
                     style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -119,7 +119,7 @@ fun EventDetailRoute(viewModel: EventDetailViewModel) {
                     "Reminders", icon = QuireIcons.Bell,
                     subtitle = reminderSummary(state.reminders.mapNotNull { it.offsetMin }, event.deliveryMode),
                 )
-                event.description?.let {
+                (occ?.description ?: event.description)?.takeIf { it.isNotBlank() }?.let {
                     SectionHeader("Description")
                     Text(it, style = QuireTheme.typography.reading, color = QuireTheme.colors.textPrimary)
                 }
@@ -170,7 +170,7 @@ fun EventEditorRoute(viewModel: EventEditorViewModel) {
                 trailing = { if (!f.allDay) QuireButton(Format.time(f.startTime), { sheet = EventSheet.StartTime }, variant = ButtonVariant.Secondary) })
             SettingRow("Ends", icon = QuireIcons.CalendarClock, subtitle = Format.fullDate(f.endDate), onClick = { sheet = EventSheet.EndDate },
                 trailing = { if (!f.allDay) QuireButton(Format.time(f.endTime), { sheet = EventSheet.EndTime }, variant = ButtonVariant.Secondary) })
-            if (!f.allDay && f.zone != ZoneId.systemDefault()) SettingRow("Time zone", icon = QuireIcons.Clock, subtitle = f.zone.id)
+            if (!f.allDay && f.zone != state.viewerZone) SettingRow("Time zone", icon = QuireIcons.Clock, subtitle = f.zone.id)
             SettingRow("Repeat", icon = QuireIcons.Repeat, subtitle = repeatLabel(f.recurrence), onClick = { sheet = EventSheet.Repeat })
             SettingRow(
                 "Reminders", icon = QuireIcons.Bell,
@@ -201,8 +201,8 @@ fun EventEditorRoute(viewModel: EventEditorViewModel) {
         }
     }
     when (sheet) {
-        EventSheet.StartDate -> DatePickerSheet(f.startDate, f.startDate, { d -> d?.let { nd -> viewModel.update { val span = it.endDate.toEpochDay() - it.startDate.toEpochDay(); it.copy(startDate = nd, endDate = nd.plusDays(span)) } }; sheet = null }, { sheet = null }, allowClear = false)
-        EventSheet.EndDate -> DatePickerSheet(f.endDate, f.endDate, { d -> d?.let { nd -> viewModel.update { it.copy(endDate = nd) } }; sheet = null }, { sheet = null }, allowClear = false)
+        EventSheet.StartDate -> DatePickerSheet(f.startDate, state.today, { d -> d?.let { nd -> viewModel.update { val span = it.endDate.toEpochDay() - it.startDate.toEpochDay(); it.copy(startDate = nd, endDate = nd.plusDays(span)) } }; sheet = null }, { sheet = null }, allowClear = false)
+        EventSheet.EndDate -> DatePickerSheet(f.endDate, state.today, { d -> d?.let { nd -> viewModel.update { it.copy(endDate = nd) } }; sheet = null }, { sheet = null }, allowClear = false)
         EventSheet.StartTime -> TimePickerSheet(f.startTime, { t -> t?.let { nt -> viewModel.update { it.copy(startTime = nt) } }; sheet = null }, { sheet = null }, allowClear = false)
         EventSheet.EndTime -> TimePickerSheet(f.endTime, { t -> t?.let { nt -> viewModel.update { it.copy(endTime = nt) } }; sheet = null }, { sheet = null }, allowClear = false)
         EventSheet.Repeat -> RepeatSheet(f.recurrence, f.startDate, { r -> viewModel.update { it.copy(recurrence = r) }; sheet = null }, { sheet = null })

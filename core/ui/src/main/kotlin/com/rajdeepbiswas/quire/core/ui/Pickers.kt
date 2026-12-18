@@ -151,18 +151,30 @@ fun ReminderSheet(
         }
         Text("Deliver as", style = QuireTheme.typography.labelMedium, color = QuireTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
         DeliveryPicker(delivery, { delivery = it }, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        SheetActions({ onDone(emptyList(), null) }, "Clear") { onDone(chosen.sorted(), delivery) }
+        SheetActions({ onDone(emptyList(), null) }, "Clear") {
+            custom.toIntOrNull()?.let { m -> if (m !in chosen && chosen.size < MAX_REMINDERS) chosen.add(m) }
+            onDone(chosen.sorted(), delivery)
+        }
     }
+}
+
+private fun matchesPreset(current: RRule?, preset: RRule, start: LocalDate): Boolean {
+    if (current == null) return false
+    if (current == preset) return true
+    if (current.interval != preset.interval || current.freq != preset.freq || current.count != null || current.until != null || current.byMonth.isNotEmpty()) return false
+    if (preset.freq == RRule.Freq.MONTHLY && preset.byDay.isEmpty() && preset.byMonthDay.isEmpty()) {
+        return current.byDay.isEmpty() && current.byMonthDay == listOf(start.dayOfMonth)
+    }
+    if (preset.freq == RRule.Freq.WEEKLY && preset.byDay.isEmpty() && preset.byMonthDay.isEmpty()) {
+        return current.byMonthDay.isEmpty() && current.byDay == listOf(RRule.WeekdayNum(null, start.dayOfWeek))
+    }
+    return false
 }
 
 /** Repeat sheet: common presets + custom interval/frequency/weekdays. [onPick] null = does not repeat. */
 @Composable
 fun RepeatSheet(rule: String?, start: LocalDate, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
     val current = rule?.let(RRule::parse)
-    var custom by remember { mutableStateOf(current != null && current.interval > 1 || (current?.byDay?.size ?: 0) > 1) }
-    var freq by remember { mutableStateOf(current?.freq ?: RRule.Freq.WEEKLY) }
-    var interval by remember { mutableStateOf((current?.interval ?: 1).toString()) }
-    val days = remember { mutableStateListOf<DayOfWeek>().apply { addAll(current?.byDay?.filter { it.ordinal == null }?.map { it.day } ?: listOf(start.dayOfWeek)) } }
     val weekdays = DayOfWeek.entries.take(5)
     val locale = LocalConfiguration.current.locales[0]
     val presets = listOf(
@@ -172,12 +184,16 @@ fun RepeatSheet(rule: String?, start: LocalDate, onPick: (String?) -> Unit, onDi
         "Monthly on day ${start.dayOfMonth}" to RRule(RRule.Freq.MONTHLY),
         "Yearly" to RRule(RRule.Freq.YEARLY),
     )
+    var custom by remember { mutableStateOf(current != null && presets.none { (_, r) -> matchesPreset(current, r, start) }) }
+    var freq by remember { mutableStateOf(current?.freq ?: RRule.Freq.WEEKLY) }
+    var interval by remember { mutableStateOf((current?.interval ?: 1).toString()) }
+    val days = remember { mutableStateListOf<DayOfWeek>().apply { addAll(current?.byDay?.filter { it.ordinal == null }?.map { it.day } ?: listOf(start.dayOfWeek)) } }
     QuireBottomSheet(onDismiss) {
         SheetTitle("Repeat")
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuireChip("Never", current == null && !custom, { onPick(null) })
-                presets.forEach { (label, r) -> QuireChip(label, !custom && current == r, { onPick(r.toString()) }) }
+                presets.forEach { (label, r) -> QuireChip(label, !custom && matchesPreset(current, r, start), { onPick(r.toString()) }) }
                 QuireChip("Custom…", custom, { custom = true })
             }
             if (custom) {
@@ -194,8 +210,13 @@ fun RepeatSheet(rule: String?, start: LocalDate, onPick: (String?) -> Unit, onDi
                     }
                 }
                 val built = RRule(
-                    freq, interval = interval.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                    freq,
+                    interval = interval.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                     byDay = if (freq == RRule.Freq.WEEKLY) DayOfWeek.entries.filter { it in days }.map { RRule.WeekdayNum(null, it) } else emptyList(),
+                    byMonthDay = if (freq == RRule.Freq.MONTHLY || freq == RRule.Freq.YEARLY) current?.byMonthDay.orEmpty() else emptyList(),
+                    byMonth = if (freq == RRule.Freq.YEARLY) current?.byMonth.orEmpty() else emptyList(),
+                    count = current?.count,
+                    until = current?.until,
                 )
                 Text(Recurrence.describe(built), style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.textSecondary)
                 SheetActions(null, "") { onPick(built.toString()) }

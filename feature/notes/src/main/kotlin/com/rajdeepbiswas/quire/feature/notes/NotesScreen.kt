@@ -76,11 +76,11 @@ fun NotesRoute(viewModel: NotesViewModel = hiltViewModel()) {
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (state.pinned.isNotEmpty()) {
                         item { SectionHeader("Pinned", count = state.pinned.size) }
-                        items(state.pinned, key = { it.id }) { n -> NoteRow(n, { navigator.navigate(NoteEditorKey(n.id)) }, { viewModel.togglePin(n) }, { del(viewModel, n, snackbar, scope) }) }
+                        items(state.pinned, key = { it.id }) { n -> NoteRow(n, state.nowMillis, { navigator.navigate(NoteEditorKey(n.id)) }, { viewModel.togglePin(n) }, { del(viewModel, n, snackbar, scope) }) }
                     }
                     if (state.others.isNotEmpty()) {
                         item { SectionHeader(if (state.pinned.isEmpty()) "All notes" else "Others", count = state.others.size) }
-                        items(state.others, key = { it.id }) { n -> NoteRow(n, { navigator.navigate(NoteEditorKey(n.id)) }, { viewModel.togglePin(n) }, { del(viewModel, n, snackbar, scope) }) }
+                        items(state.others, key = { it.id }) { n -> NoteRow(n, state.nowMillis, { navigator.navigate(NoteEditorKey(n.id)) }, { viewModel.togglePin(n) }, { del(viewModel, n, snackbar, scope) }) }
                     }
                     item { Spacer(Modifier.height(96.dp)) }
                 }
@@ -101,7 +101,7 @@ private fun del(vm: NotesViewModel, n: Note, snackbar: SnackbarHostState, scope:
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteRow(note: Note, onOpen: () -> Unit, onPin: () -> Unit, onDelete: () -> Unit) {
+private fun NoteRow(note: Note, nowMillis: Long, onOpen: () -> Unit, onPin: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val preview = note.blocks.firstOrNull { it.text.isNotBlank() }?.text
     Box {
@@ -115,7 +115,8 @@ private fun NoteRow(note: Note, onOpen: () -> Unit, onPin: () -> Unit, onDelete:
                 if (note.blocks.any { it.ref != null }) QuireIconImage(QuireIcons.Link, "Linked", tint = QuireTheme.colors.textTertiary, size = 14.dp)
             }
             preview?.let { Text(it, style = QuireTheme.typography.bodyMedium, color = QuireTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            Text("Edited " + relativeAgo(note.updatedAt.toEpochMilli(), System.currentTimeMillis()), style = QuireTheme.typography.labelSmall, color = QuireTheme.colors.textTertiary)
+            val refNow = if (nowMillis > 0L) nowMillis else note.updatedAt.toEpochMilli()
+            Text("Edited " + relativeAgo(note.updatedAt.toEpochMilli(), refNow), style = QuireTheme.typography.labelSmall, color = QuireTheme.colors.textTertiary)
         }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem({ Text(if (note.pinned) "Unpin" else "Pin") }, { menu = false; onPin() })

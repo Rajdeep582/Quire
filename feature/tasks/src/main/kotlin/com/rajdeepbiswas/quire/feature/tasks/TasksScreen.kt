@@ -41,9 +41,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rajdeepbiswas.quire.core.designsystem.component.ButtonVariant
 import com.rajdeepbiswas.quire.core.designsystem.component.EmptyState
 import com.rajdeepbiswas.quire.core.designsystem.component.QuickCaptureButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireBottomSheet
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireChip
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireIconButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireSnackbarHost
@@ -73,7 +75,7 @@ fun TasksRoute(initialFilter: TaskFilter = TaskFilter.All, viewModel: TasksViewM
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val undo = stringResource(R.string.tasks_undo)
-    LaunchedEffect(initialFilter) { viewModel.setFilter(initialFilter) }
+    LaunchedEffect(initialFilter) { viewModel.applyInitialFilterIfNeeded(initialFilter) }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             snackbar.currentSnackbarData?.dismiss()
@@ -230,10 +232,14 @@ internal fun ListPickerSheet(
             SettingRow(n, icon = QuireIcons.List, onClick = { onPick(id) }, trailing = { if (selected == id) QuireIconImage(QuireIcons.Check, null, tint = QuireTheme.colors.accent) })
         }
         if (onCreate != null) {
-            QuireTextField(
-                name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), placeholder = "New list",
-                leadingIcon = QuireIcons.Add, onImeAction = { if (name.isNotBlank()) onCreate(name.trim()); name = "" },
-            )
+            fun addList() { if (name.isNotBlank()) { onCreate(name.trim()); name = "" } }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuireTextField(
+                    name, { name = it }, Modifier.weight(1f), placeholder = "New list",
+                    leadingIcon = QuireIcons.Add, onImeAction = ::addList,
+                )
+                QuireButton("Create", ::addList, variant = ButtonVariant.Secondary, enabled = name.isNotBlank())
+            }
         }
         Spacer(Modifier.height(24.dp))
     }

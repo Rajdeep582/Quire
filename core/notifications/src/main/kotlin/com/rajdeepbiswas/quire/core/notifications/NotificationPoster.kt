@@ -31,6 +31,7 @@ class NotificationPoster @Inject constructor(
     fun notificationId(fire: Fire) = (fire.kind.stored + fire.ownerId).hashCode()
 
     fun post(fire: Fire) {
+        if (fire.kind == Fire.Kind.Brief) return
         val kind = if (fire.kind == Fire.Kind.Snooze) snoozedKind(fire.ownerId) else fire.kind
         val owner = fire.ownerId.substringAfter(':')
         val channel = if (kind == Fire.Kind.EventReminder) NotificationChannelIds.EVENT_REMINDERS else NotificationChannelIds.TASK_REMINDERS

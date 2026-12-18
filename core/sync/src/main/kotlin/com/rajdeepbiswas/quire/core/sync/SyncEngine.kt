@@ -41,11 +41,17 @@ class SyncEngine @Inject constructor(
     suspend fun syncOnce(): SyncOutcome = mutex.withLock {
         state.value = SyncState.Syncing
         try {
-            push()
+            val pushError = push()
             pull()
-            updateMeta { it.copy(lastSuccessAt = clock.nowMillis(), lastError = null) }
-            state.value = SyncState.Idle
-            SyncOutcome.Success
+            if (pushError != null) {
+                updateMeta { it.copy(lastError = pushError) }
+                state.value = SyncState.Error
+                SyncOutcome.Retry
+            } else {
+                updateMeta { it.copy(lastSuccessAt = clock.nowMillis(), lastError = null) }
+                state.value = SyncState.Idle
+                SyncOutcome.Success
+            }
         } catch (e: SyncAuthException) {
             state.value = SyncState.Idle
             SyncOutcome.NotSignedIn
@@ -61,10 +67,14 @@ class SyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun push() {
+    suspend fun resetClock() = hlcSource.reset()
+
+    private suspend fun push(): String? {
+        var permanentError: String? = null
         while (true) {
             val batch = db.outboxDao().oldest(PUSH_BATCH)
-            if (batch.isEmpty()) return
+            if (batch.isEmpty()) return permanentError
+            val byOpId = batch.associateBy { it.opId }
             val results = backend.push(
                 batch.map {
                     PushOp(
@@ -79,11 +89,23 @@ class SyncEngine @Inject constructor(
                     )
                 },
             )
-            val done = results.filter { it.status != PushStatus.ClockSkew }.map { it.opId }
             val skewed = results.filter { it.status == PushStatus.ClockSkew }.map { it.opId }
+            val failedConflicts = results.filter {
+                it.status == PushStatus.Conflict && byOpId[it.opId]?.entity != "diary_entry"
+            }.map { it.opId }
+            val parked = (skewed + failedConflicts).toSet()
+            val done = results.filter { it.opId !in parked }.map { it.opId }
             if (done.isNotEmpty()) db.outboxDao().delete(done)
-            if (skewed.isNotEmpty()) db.outboxDao().markFailed(skewed, "clock_skew")
-            if (done.isEmpty() || batch.size < PUSH_BATCH) return
+            if (skewed.isNotEmpty()) {
+                db.outboxDao().markFailed(skewed, "clock_skew")
+                hlcSource.resetOnSkew()
+                permanentError = "clock_skew"
+            }
+            if (failedConflicts.isNotEmpty()) {
+                db.outboxDao().markFailed(failedConflicts, "conflict")
+                permanentError = "conflict"
+            }
+            if (batch.size < PUSH_BATCH) return permanentError
         }
     }
 

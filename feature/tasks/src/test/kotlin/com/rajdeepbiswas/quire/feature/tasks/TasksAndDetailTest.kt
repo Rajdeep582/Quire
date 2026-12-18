@@ -139,7 +139,8 @@ class TasksAndDetailTest {
     fun `TaskDetailViewModel rename persists when ViewModel clears immediately on Back navigation`() = runBlocking {
         val id = repos.tasks.create(TaskDraft("Old title"))
         val store = ViewModelStore()
-        val vm = TaskDetailViewModel(id, repos.tasks, repos.notes, clock)
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val vm = TaskDetailViewModel(id, repos.tasks, repos.notes, clock, appScope)
         store.put("td", vm)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }
@@ -160,7 +161,8 @@ class TasksAndDetailTest {
     fun `TaskDetailViewModel delete persists when ViewModel clears immediately on confirm Back`() = runBlocking {
         val id = repos.tasks.create(TaskDraft("To remove"))
         val store = ViewModelStore()
-        val vm = TaskDetailViewModel(id, repos.tasks, repos.notes, clock)
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val vm = TaskDetailViewModel(id, repos.tasks, repos.notes, clock, appScope)
         store.put("td", vm)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }

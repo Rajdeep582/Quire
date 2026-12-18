@@ -56,7 +56,7 @@ declare
     'note_link', 'note_id uuid not null, target_type text not null default ''task'', target_id uuid not null',
     'diary_entry', 'entry_date int not null default 0, ciphertext text not null default '''',
                     key_version int not null default 1, revision int not null default 1, conflict_of uuid',
-    'diary_keyring', 'wrapped_dek_pass text, pass_salt text, kdf_params jsonb, wrapped_dek_recovery text,
+    'diary_keyring', 'wrapped_dek_pass text, pass_salt text, kdf_params text, wrapped_dek_recovery text,
                       key_version int not null default 1, revision int not null default 1',
     'settings_synced', 'default_reminder_offsets text, default_delivery_mode text, week_start smallint,
                         date_format text, time_format text, ai_capture boolean, ai_brief boolean, brief_time_min int'
@@ -146,6 +146,15 @@ begin
     end if;
 
     execute format('select to_jsonb(t) from public.%I t where t.id = $1', ent) into existing using rid;
+    if existing is null and ent = 'event_override' and inc ? 'event_id' and inc ? 'original_start' then
+      select to_jsonb(t) into existing
+        from public.event_override t
+       where t.event_id = (inc->>'event_id')::uuid
+         and t.original_start = (inc->>'original_start')::bigint;
+      if existing is not null then
+        rid := (existing->>'id')::uuid;
+      end if;
+    end if;
     if existing is not null and (existing->>'user_id')::uuid <> uid then
       raise exception 'forbidden' using errcode = '42501';
     end if;
@@ -162,6 +171,10 @@ begin
                   || jsonb_build_object('revision', (existing->>'revision')::int + 1);
       elsif ent = 'diary_entry' and op ? 'conflict_id' then
         target_id := (op->>'conflict_id')::uuid;
+        perform 1 from public.diary_entry t where t.id = target_id and t.user_id <> uid;
+        if found then
+          raise exception 'forbidden' using errcode = '42501';
+        end if;
         merged := inc || jsonb_build_object('revision', 1, 'conflict_of', rid);
         op_status := 'conflict';
       else

@@ -12,8 +12,10 @@ import com.rajdeepbiswas.quire.core.network.BackendConfig
 import com.rajdeepbiswas.quire.core.sync.SyncEngine
 import com.rajdeepbiswas.quire.core.sync.work.SyncScheduler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -44,8 +46,13 @@ class AuthRepository @Inject constructor(
     val state: StateFlow<AuthState> = auth.state.distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, AuthState.Initializing)
 
+    private val _syncReadyForUser = MutableStateFlow<String?>(null)
+    val syncReadyForUser: StateFlow<String?> = _syncReadyForUser.asStateFlow()
+
     val isBackendConfigured: Boolean get() = BackendConfig.isConfigured
     val backendHasKey: Boolean get() = BackendConfig.hasKey
+
+    suspend fun hasSyncedHistory(): Boolean = (db.syncMetaDao().get()?.cursor ?: 0L) > 0L
 
     /** Stores the Supabase Project URL entered on the sign-in screen (app restart required). */
     fun saveBackendUrl(context: android.content.Context, url: String): Boolean = BackendConfig.saveUrl(context, url)
@@ -57,12 +64,28 @@ class AuthRepository @Inject constructor(
                 when (s) {
                     is AuthState.SignedIn -> {
                         ensureOwner(s.userId)
+                        if ((db.syncMetaDao().get()?.cursor ?: 0L) == 0L) {
+                            engine.syncOnce()
+                        }
+                        _syncReadyForUser.value = s.userId
                         scheduler.startPeriodic()
                         scheduler.syncNow()
                     }
-                    AuthState.SignedOut -> scheduler.stopAll()
+                    AuthState.SignedOut -> {
+                        _syncReadyForUser.value = null
+                        scheduler.stopAll()
+                    }
                     AuthState.Initializing -> Unit
                 }
+            }
+        }
+    }
+
+    fun syncOnForeground() {
+        scope.launch {
+            val s = state.value
+            if (s is AuthState.SignedIn && _syncReadyForUser.value == s.userId) {
+                engine.syncOnce()
             }
         }
     }
@@ -108,6 +131,7 @@ class AuthRepository @Inject constructor(
     }
 
     private suspend fun wipeLocal() {
+        engine.resetClock()
         db.withWriteTransaction {
             db.outboxDao().deleteAll()
             db.taskDao().deleteAll()

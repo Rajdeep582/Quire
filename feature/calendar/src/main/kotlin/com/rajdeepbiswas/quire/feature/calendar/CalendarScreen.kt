@@ -56,12 +56,7 @@ internal fun EventOccurrence.timeLabel(): String = if (allDay) {
 fun CalendarRoute(epochDay: Long?, viewModel: CalendarViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    LaunchedEffect(epochDay) {
-        if (epochDay != null) {
-            viewModel.select(java.time.LocalDate.ofEpochDay(epochDay))
-            viewModel.setView(CalendarView.Day)
-        }
-    }
+    LaunchedEffect(epochDay) { viewModel.applyInitialDayIfNeeded(epochDay) }
     val openEvent: (EventOccurrence) -> Unit = { navigator.navigate(EventDetailKey(it.eventId, it.originalStart.takeIf { _ -> it.recurring })) }
     Box(Modifier.fillMaxSize().background(QuireTheme.colors.background)) {
         Column(Modifier.fillMaxSize()) {

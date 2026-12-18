@@ -19,10 +19,17 @@ const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const unb64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 function claims(authHeader: string): Record<string, unknown> {
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  const part = token.split(".")[1] ?? "";
+  const m = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!m) return {};
+  const part = m[1].split(".")[1] ?? "";
+  if (!part) return {};
   const padded = part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=");
-  try { return JSON.parse(atob(padded)); } catch { return {}; }
+  try {
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return {};
+  }
 }
 
 function freshlySignedIn(c: Record<string, unknown>): boolean {

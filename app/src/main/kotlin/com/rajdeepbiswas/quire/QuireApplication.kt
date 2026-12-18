@@ -52,7 +52,10 @@ class QuireApplication : Application(), Configuration.Provider {
         scope.launch { prefs.get().preferences.collect { diarySession.autoLockMillis = it.diaryLockSeconds * 1000L } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = diarySession.onForeground()
+                override fun onStart(owner: LifecycleOwner) {
+                    diarySession.onForeground()
+                    auth.get().syncOnForeground()
+                }
                 override fun onStop(owner: LifecycleOwner) {
                     diarySession.onBackground()
                     if (diarySession.autoLockMillis == 0L) diarySession.lock()

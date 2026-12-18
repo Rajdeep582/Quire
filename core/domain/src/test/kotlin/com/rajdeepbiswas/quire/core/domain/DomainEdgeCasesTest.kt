@@ -57,11 +57,13 @@ class DomainEdgeCasesTest {
     }
 
     @Test
-    fun `once-only alarm does not automatically repeat every day after firing`() {
+    fun `once-only alarm targets tomorrow at most when unfired and stops when disabled after fire`() {
         val alarm = Alarm("a1", LocalTime.of(7, 0), emptySet(), "Wake", null, true, 10, true, null)
         val afterFire = ZonedDateTime.of(tuesday, LocalTime.of(7, 1), zone)
-        // A one-shot ("Once") alarm that has no repeat days and already fired at 07:00 should not reschedule itself for tomorrow.
-        assertNull("One-shot alarm should not repeat tomorrow", OccurrenceResolver.nextAlarm(alarm, afterFire))
+        // Before firing (e.g. created at 07:01 or 22:00 for 07:00), a one-shot alarm schedules once for tomorrow 07:00;
+        // once disabled after firing, no future recurrence is scheduled.
+        assertEquals(tuesday.plusDays(1), OccurrenceResolver.nextAlarm(alarm, afterFire)?.toLocalDate())
+        assertNull("Disabled one-shot alarm must not reschedule", OccurrenceResolver.nextAlarm(alarm.copy(enabled = false), afterFire))
     }
 
     @Test

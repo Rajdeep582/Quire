@@ -19,6 +19,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rajdeepbiswas.quire.core.common.Clock
 import com.rajdeepbiswas.quire.core.designsystem.theme.QuireTheme
 import com.rajdeepbiswas.quire.core.model.AuthState
 import com.rajdeepbiswas.quire.core.navigation.EntryProviderInstaller
@@ -37,6 +38,7 @@ class MainActivity : FragmentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var entryInstallers: Set<@JvmSuppressWildcards EntryProviderInstaller>
+    @Inject lateinit var clock: Clock
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -46,6 +48,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val prefs by viewModel.preferences.collectAsStateWithLifecycle()
             val auth by viewModel.auth.collectAsStateWithLifecycle()
+            val awaitingCloudSetup by viewModel.awaitingCloudSetup.collectAsStateWithLifecycle()
             val p = prefs ?: return@setContent
             val uiPrefs = getSharedPreferences("quire_ui", MODE_PRIVATE)
             var welcomed by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("welcomed", false)) }
@@ -54,7 +57,11 @@ class MainActivity : FragmentActivity() {
                     when (auth) {
                         AuthState.Initializing -> Unit
                         AuthState.SignedOut -> if (!p.onboarded && !welcomed) WelcomeRoute { uiPrefs.edit { putBoolean("welcomed", true) }; welcomed = true } else SignInRoute()
-                        is AuthState.SignedIn -> if (!p.onboarded) SetupRoute() else AppShell(entryInstallers, viewModel.launch)
+                        is AuthState.SignedIn -> when {
+                            !p.onboarded && awaitingCloudSetup -> Unit
+                            !p.onboarded -> SetupRoute()
+                            else -> AppShell(entryInstallers, viewModel.launch) { clock.today().toEpochDay() }
+                        }
                     }
                 }
             }
@@ -68,6 +75,14 @@ class MainActivity : FragmentActivity() {
 
     private fun handle(intent: Intent?) {
         intent ?: return
+        when {
+            intent.action == ACTION_CAPTURE -> when (intent.getStringExtra(EXTRA_KIND)) {
+                "task" -> ShortcutManagerCompat.reportShortcutUsed(this, "task")
+                "event" -> ShortcutManagerCompat.reportShortcutUsed(this, "event")
+            }
+            intent.getStringExtra(Intents.EXTRA_OPEN) == "home" -> ShortcutManagerCompat.reportShortcutUsed(this, "today")
+            intent.getStringExtra(Intents.EXTRA_OPEN) == "search" -> ShortcutManagerCompat.reportShortcutUsed(this, "search")
+        }
         viewModel.launch.value = when {
             intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true -> {
                 val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT)).joinToString(" ").trim()

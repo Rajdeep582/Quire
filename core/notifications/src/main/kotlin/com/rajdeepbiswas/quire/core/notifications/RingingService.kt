@@ -19,13 +19,16 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
+import android.os.UserManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.rajdeepbiswas.quire.core.common.ApplicationScope
+import com.rajdeepbiswas.quire.core.common.Clock
 import com.rajdeepbiswas.quire.core.common.NotificationChannelIds
 import com.rajdeepbiswas.quire.core.common.QLog
 import com.rajdeepbiswas.quire.core.data.repository.AlarmRepository
 import com.rajdeepbiswas.quire.core.domain.Fire
+import com.rajdeepbiswas.quire.core.domain.OccurrenceResolver
 import com.rajdeepbiswas.quire.core.model.DeliveryMode
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -41,9 +44,11 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class RingingService : Service() {
-    @Inject lateinit var poster: NotificationPoster
-    @Inject lateinit var scheduler: ReminderScheduler
-    @Inject lateinit var alarms: AlarmRepository
+    @Inject lateinit var poster: dagger.Lazy<NotificationPoster>
+    @Inject lateinit var scheduler: dagger.Lazy<ReminderScheduler>
+    @Inject lateinit var alarms: dagger.Lazy<AlarmRepository>
+    @Inject lateinit var gateway: AlarmGateway
+    @Inject lateinit var clock: Clock
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     private var player: MediaPlayer? = null
@@ -101,8 +106,9 @@ class RingingService : Service() {
     private fun startRinging(fire: Fire) {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "quire:ringing").apply { acquire(AUTO_STOP_MS + 5_000) }
+        val unlocked = getSystemService(UserManager::class.java).isUserUnlocked
         scope.launch {
-            val alarm = fire.ownerId.substringAfter("alarm:").let { id -> runCatching { alarms.get(id) }.getOrNull() }
+            val alarm = if (unlocked) fire.ownerId.substringAfter("alarm:").let { id -> runCatching { alarms.get().get(id) }.getOrNull() } else null
             val uri = alarm?.soundUri?.let(Uri::parse) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             handler.post {
@@ -138,20 +144,45 @@ class RingingService : Service() {
 
     private fun snooze() {
         val fire = current ?: return finish(missed = false)
-        scope.launch {
-            val owner = fire.ownerId.substringAfter(':')
-            val minutes = runCatching { alarms.get(owner)?.snoozeMin }.getOrNull() ?: 10
-            val kind = if (fire.kind == Fire.Kind.Snooze) Fire.Kind.Alarm else fire.kind
-            scheduler.snooze(kind, owner, fire.title, fire.body, DeliveryMode.Alarm, minutes)
+        stopRinging()
+        val unlocked = getSystemService(UserManager::class.java).isUserUnlocked
+        val kind = when {
+            fire.kind != Fire.Kind.Snooze -> fire.kind
+            fire.ownerId.startsWith("task:") -> Fire.Kind.TaskReminder
+            fire.ownerId.startsWith("event:") -> Fire.Kind.EventReminder
+            else -> Fire.Kind.Alarm
         }
-        finish(missed = false)
+        val owner = fire.ownerId.substringAfter(':')
+        if (!unlocked) {
+            val at = clock.nowMillis() + 10 * 60_000L
+            val targetOwner = when (kind) {
+                Fire.Kind.TaskReminder -> "task:$owner"
+                Fire.Kind.EventReminder -> "event:$owner"
+                Fire.Kind.Alarm -> "alarm:$owner"
+                else -> owner
+            }
+            val snoozeFire = Fire("s:${kind.stored}:$owner:$at", Fire.Kind.Snooze, targetOwner, at, DeliveryMode.Alarm, fire.title, fire.body)
+            gateway.schedule(snoozeFire, OccurrenceResolver.requestCode(snoozeFire.key))
+            finish(missed = false)
+            return
+        }
+        scope.launch {
+            try {
+                val minutes = runCatching { alarms.get().get(owner)?.snoozeMin }.getOrNull() ?: 10
+                scheduler.get().snooze(kind, owner, fire.title, fire.body, DeliveryMode.Alarm, minutes)
+            } finally {
+                handler.post { finish(missed = false) }
+            }
+        }
     }
 
     private fun finish(missed: Boolean) {
         handler.removeCallbacksAndMessages(null)
         val fire = current
         stopRinging()
-        if (missed && fire != null) poster.missedAlarm(fire)
+        if (missed && fire != null && getSystemService(UserManager::class.java).isUserUnlocked) {
+            poster.get().missedAlarm(fire)
+        }
         current = null
         ringing.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)

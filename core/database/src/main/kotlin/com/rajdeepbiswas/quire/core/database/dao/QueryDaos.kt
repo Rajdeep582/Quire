@@ -46,8 +46,14 @@ interface TaskExtrasDao {
     @Query("SELECT * FROM task_tag WHERE task_id = :taskId AND tag_id = :tagId LIMIT 1")
     suspend fun findTaskTag(taskId: String, tagId: String): TaskTagEntity?
 
+    @Query("SELECT * FROM task_tag WHERE task_id = :taskId AND deleted_at IS NULL")
+    suspend fun taskTags(taskId: String): List<TaskTagEntity>
+
     @Query("SELECT * FROM task_list WHERE lower(name) = lower(:name) AND deleted_at IS NULL LIMIT 1")
     suspend fun findListByName(name: String): TaskListEntity?
+
+    @Query("SELECT * FROM tag WHERE lower(name) = lower(:name) AND deleted_at IS NULL LIMIT 1")
+    suspend fun findTagByName(name: String): TagEntity?
 
     @Query("SELECT * FROM task WHERE deleted_at IS NULL")
     suspend fun allTasks(): List<TaskEntity>
@@ -75,6 +81,9 @@ interface EventDao {
 
     @Query("SELECT * FROM event_override WHERE deleted_at IS NULL")
     fun observeOverrides(): Flow<List<EventOverrideEntity>>
+
+    @Query("SELECT * FROM event_override WHERE event_id = :eventId AND deleted_at IS NULL")
+    fun observeOverridesFor(eventId: String): Flow<List<EventOverrideEntity>>
 
     @Query("SELECT * FROM event_override WHERE deleted_at IS NULL")
     suspend fun allOverrides(): List<EventOverrideEntity>
@@ -108,6 +117,9 @@ interface AlarmDao {
 
     @Query("SELECT * FROM alarm WHERE deleted_at IS NULL")
     suspend fun all(): List<AlarmEntity>
+
+    @Query("UPDATE alarm SET enabled = 0, updated_at = :now WHERE id = :id AND days_mask = 0")
+    suspend fun disableIfOneShot(id: String, now: Long)
 }
 
 @Dao

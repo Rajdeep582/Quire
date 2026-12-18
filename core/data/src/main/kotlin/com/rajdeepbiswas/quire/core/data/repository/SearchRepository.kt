@@ -35,8 +35,11 @@ class SearchRepository @Inject constructor(
             val m = ev.toModel()
             SearchResult(SearchResult.Kind.Event, ev.id, ev.title, (m.startDate ?: m.start?.toLocalDate())?.format(fmt))
         }
-        val n = notes.search(q).map { note ->
-            val preview = parseNoteBody(note.body).blocks.firstOrNull { it.text.isNotBlank() }?.text
+        val n = notes.search(q).mapNotNull { note ->
+            val blocks = parseNoteBody(note.body).blocks
+            val matchesVisibleText = note.title.contains(q, ignoreCase = true) || blocks.any { it.text.contains(q, ignoreCase = true) }
+            if (!matchesVisibleText) return@mapNotNull null
+            val preview = blocks.firstOrNull { it.text.isNotBlank() }?.text
             SearchResult(SearchResult.Kind.Note, note.id, note.title.ifBlank { preview ?: "Untitled" }, preview?.take(80))
         }
         return (t + e + n).sortedByDescending { it.title.startsWith(q, ignoreCase = true) }

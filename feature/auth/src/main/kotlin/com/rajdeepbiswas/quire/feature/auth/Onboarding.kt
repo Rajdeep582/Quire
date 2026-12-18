@@ -63,7 +63,7 @@ import javax.inject.Inject
 private val SLIDES = listOf(
     "Everything for your day, in one calm place" to "Tasks, calendar, reminders, alarms, notes and a private diary — together, and quiet.",
     "Write it the way you'd say it" to "\"Pay rent every 5th 10am remind 1 day before\" becomes a repeating task with a reminder.",
-    "Yours, everywhere — private where it matters" to "Everything syncs to your account, so nothing is lost if you change phones. Your diary is encrypted before it leaves this one.",
+    "Yours, everywhere — calm and in sync" to "Everything syncs to your account across all your devices, so nothing is lost if you switch phones.",
 )
 
 /** Typographic welcome (3 slides, skippable) shown before sign-in on first launch (docs/03-screens.md §14). */

@@ -33,9 +33,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rajdeepbiswas.quire.core.designsystem.component.ButtonVariant
 import com.rajdeepbiswas.quire.core.designsystem.component.CompletionCheck
 import com.rajdeepbiswas.quire.core.designsystem.component.EmptyState
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireBottomSheet
+import com.rajdeepbiswas.quire.core.designsystem.component.QuireButton
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireChip
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireDialog
 import com.rajdeepbiswas.quire.core.designsystem.component.QuireDivider
@@ -125,8 +127,9 @@ fun TaskDetailRoute(viewModel: TaskDetailViewModel) {
                         SectionHeader("Linked notes")
                         state.backlinks.forEach { n -> SettingRow(n.title.ifBlank { "Untitled" }, icon = QuireIcons.Notes, onClick = { navigator.navigate(NoteEditorKey(n.id)) }) }
                     }
+                    val refNow = if (state.nowMillis > 0L) state.nowMillis else task.updatedAt.toEpochMilli()
                     Text(
-                        "Created ${relativeAgo(task.createdAt.toEpochMilli(), System.currentTimeMillis())} · Edited ${relativeAgo(task.updatedAt.toEpochMilli(), System.currentTimeMillis())}",
+                        "Created ${relativeAgo(task.createdAt.toEpochMilli(), refNow)} · Edited ${relativeAgo(task.updatedAt.toEpochMilli(), refNow)}",
                         style = QuireTheme.typography.bodySmall, color = QuireTheme.colors.textTertiary,
                         modifier = Modifier.padding(QuireTheme.spacing.screen),
                     )
@@ -155,10 +158,14 @@ fun TaskDetailRoute(viewModel: TaskDetailViewModel) {
                             state.tags.forEach { tag -> QuireChip("#${tag.name}", tag.id in on, { viewModel.toggleTag(tag.id, tag.id !in on) }) }
                         }
                         var tagName by remember { mutableStateOf("") }
-                        QuireTextField(
-                            tagName, { tagName = it.replace(" ", "-") }, Modifier.fillMaxWidth().padding(20.dp), placeholder = "New tag",
-                            leadingIcon = QuireIcons.Tag, onImeAction = { if (tagName.isNotBlank()) viewModel.createTag(tagName); tagName = "" },
-                        )
+                        fun addTag() { if (tagName.isNotBlank()) { viewModel.createTag(tagName); tagName = "" } }
+                        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            QuireTextField(
+                                tagName, { tagName = it.replace(" ", "-") }, Modifier.weight(1f), placeholder = "New tag",
+                                leadingIcon = QuireIcons.Tag, onImeAction = ::addTag,
+                            )
+                            QuireButton("Add", ::addTag, variant = ButtonVariant.Secondary, enabled = tagName.isNotBlank())
+                        }
                     }
                     null -> Unit
                 }
@@ -193,14 +200,37 @@ internal fun EditableText(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
 ) {
-    var text by remember(value) { mutableStateOf(value) }
+    var text by remember { mutableStateOf(value) }
+    var dirty by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    val latest = androidx.compose.runtime.rememberUpdatedState(text)
-    LaunchedEffect(focused) { if (!focused && text != value) onCommit(text) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (latest.value != value) onCommit(latest.value) } }
+    LaunchedEffect(value) {
+        if (!focused) {
+            text = value
+            dirty = false
+        }
+    }
+    val latestText = androidx.compose.runtime.rememberUpdatedState(text)
+    val latestDirty = androidx.compose.runtime.rememberUpdatedState(dirty)
+    val latestValue = androidx.compose.runtime.rememberUpdatedState(value)
+    val latestCommit = androidx.compose.runtime.rememberUpdatedState(onCommit)
+    LaunchedEffect(focused) {
+        if (!focused && dirty) {
+            dirty = false
+            latestCommit.value(text)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            if (latestDirty.value) latestCommit.value(latestText.value)
+        }
+    }
     BasicTextField(
         value = text,
-        onValueChange = { text = if (singleLine) it.replace("\n", "") else it },
+        onValueChange = { next ->
+            val clean = if (singleLine) next.replace("\n", "") else next
+            text = clean
+            dirty = clean != latestValue.value
+        },
         textStyle = style.copy(color = QuireTheme.colors.textPrimary),
         cursorBrush = SolidColor(QuireTheme.colors.accent),
         singleLine = singleLine,

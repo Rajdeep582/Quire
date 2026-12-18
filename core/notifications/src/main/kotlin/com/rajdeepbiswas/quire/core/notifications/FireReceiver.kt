@@ -19,8 +19,8 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class FireReceiver : BroadcastReceiver() {
-    @Inject lateinit var poster: NotificationPoster
-    @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var poster: dagger.Lazy<NotificationPoster>
+    @Inject lateinit var scheduler: dagger.Lazy<ReminderScheduler>
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -32,19 +32,20 @@ class FireReceiver : BroadcastReceiver() {
             fireAt = intent.getLongExtra(EXTRA_AT, 0), mode = DeliveryMode.fromStored(intent.getStringExtra(EXTRA_MODE)) ?: DeliveryMode.Notification,
             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(), body = intent.getStringExtra(EXTRA_BODY).orEmpty(),
         )
+        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
         if (fire.mode == DeliveryMode.Alarm) {
             RingingService.start(context, fire)
-        } else {
-            poster.post(fire)
+        } else if (unlocked && kind != Fire.Kind.Brief) {
+            poster.get().post(fire)
         }
-        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
         if (!unlocked) return
         val pending = goAsync()
         scope.launch {
             try {
-                if (kind == Fire.Kind.Brief) poster.postBrief()
-                scheduler.fired(key)
-                scheduler.reconcile("fired")
+                if (kind == Fire.Kind.Brief) poster.get().postBrief()
+                val sched = scheduler.get()
+                sched.fired(key)
+                sched.reconcile("fired")
             } finally {
                 pending.finish()
             }

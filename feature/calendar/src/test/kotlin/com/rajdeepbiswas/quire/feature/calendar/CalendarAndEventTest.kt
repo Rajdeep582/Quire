@@ -112,7 +112,8 @@ class CalendarAndEventTest {
         val occKey = start.toInstant().toEpochMilli()
         val id = repos.events.create(EventDraft("Standup", start = start, end = start.plusHours(1), recurrence = "FREQ=DAILY"))
 
-        val vm = EventDetailViewModel(id, occKey, repos.events, repos.notes, clock)
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val vm = EventDetailViewModel(id, occKey, repos.events, repos.notes, clock, appScope)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }
         try {
@@ -120,13 +121,13 @@ class CalendarAndEventTest {
             assertEquals("Standup", vm.state.value.occurrence?.title)
 
             repos.events.update(id, EventDraft("VIP Standup", start = start.plusHours(1), end = start.plusHours(2)), EditScope.This, occKey)
-            Thread.sleep(200)
-            pumpMain(100)
+            settle { vm.state.value.occurrence?.title == "VIP Standup" }
 
             assertEquals("EventDetailViewModel must observe override updates dynamically", "VIP Standup", vm.state.value.occurrence?.title)
         } finally {
             sub.cancel()
             scope.cancel()
+            appScope.cancel()
         }
     }
 
@@ -140,7 +141,8 @@ class CalendarAndEventTest {
         val movedStart = day.plusDays(4).atTime(15, 0).atZone(zone)
         repos.events.update(id, EventDraft("Weekly Sync (Moved)", start = movedStart, end = movedStart.plusHours(1)), EditScope.This, occKey)
 
-        val vm = EventDetailViewModel(id, occKey, repos.events, repos.notes, clock)
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val vm = EventDetailViewModel(id, occKey, repos.events, repos.notes, clock, appScope)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val sub = scope.launch { vm.state.collect {} }
         try {
@@ -150,6 +152,7 @@ class CalendarAndEventTest {
         } finally {
             sub.cancel()
             scope.cancel()
+            appScope.cancel()
         }
     }
 

@@ -459,7 +459,7 @@ private fun SubtaskSheet(initial: List<String>, onChange: (List<String>) -> Unit
             QuireTextField(text, { text = it }, Modifier.weight(1f).focusRequester(focus), placeholder = "Add a step", leadingIcon = QuireIcons.Add, onImeAction = ::add)
             QuireButton("Add", ::add, variant = ButtonVariant.Secondary, enabled = text.isNotBlank())
         }
-        QuireButton("Done", onDismiss, Modifier.fillMaxWidth().padding(20.dp))
+        QuireButton("Done", { add(); onDismiss() }, Modifier.fillMaxWidth().padding(20.dp))
     }
 }
 

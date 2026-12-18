@@ -27,6 +27,7 @@ class SettingsRepository @Inject constructor(
     private val clock: Clock,
 ) {
     val settings: Flow<SyncedSettings> = dao.observe().map { it.toModel() }
+    val hasSettings: Flow<Boolean> = dao.observe().map { it != null }
 
     suspend fun current(): SyncedSettings = dao.get().toModel()
 

@@ -71,6 +71,15 @@ class EventRepository @Inject constructor(
     }
 
     fun observeEvent(id: String): Flow<Event?> = dao.observe(id).map { it?.takeIf { e -> e.deletedAt == null }?.toModel() }
+    fun observeOverrides(eventId: String): Flow<List<com.rajdeepbiswas.quire.core.model.EventOverride>> =
+        dao.observeOverridesFor(eventId).map { list ->
+            val zone = get(eventId)?.zone ?: clock.zone()
+            list.map { it.toModel(zone) }
+        }
+    suspend fun getOverride(eventId: String, originalStart: Long): com.rajdeepbiswas.quire.core.model.EventOverride? {
+        val zone = get(eventId)?.zone ?: clock.zone()
+        return dao.findOverride(eventId, originalStart)?.takeIf { it.deletedAt == null }?.toModel(zone)
+    }
     fun observeReminders(id: String): Flow<List<Reminder>> = reminderDao.observeFor(id).map { it.map { r -> r.toModel() } }
     suspend fun get(id: String): Event? = rows.getEvent(id)?.takeIf { it.deletedAt == null }?.toModel()
 
@@ -100,17 +109,22 @@ class EventRepository @Inject constructor(
             EditScope.This -> {
                 val existing = dao.findOverride(id, occurrenceKey)
                 val ov = EventOverrideEntity(
-                    id = existing?.id ?: Ids.newId(now), eventId = id, originalStart = occurrenceKey, cancelled = false,
+                    id = existing?.id ?: Ids.deterministicId("event_override:$id:$occurrenceKey"), eventId = id, originalStart = occurrenceKey, cancelled = false,
                     title = draft.title.trim(), description = draft.description?.ifBlank { null }, location = draft.location?.ifBlank { null }, allDay = draft.allDay,
                     startUtc = draft.start?.toInstant()?.toEpochMilli(), endUtc = draft.end?.toInstant()?.toEpochMilli(),
                     startDate = draft.startDate?.toStored(), endDate = draft.endDateExclusive?.toStored(),
+                    deletedAt = null,
                     createdAt = existing?.createdAt ?: now, updatedAt = now,
                 )
                 writer.save(overrideAdapter, existing, ov)
             }
             EditScope.ThisAndFollowing -> {
                 endSeriesBefore(before, master, occurrenceKey)
-                create(draft.copy(recurrence = draft.recurrence?.let(RRule::parse)?.copy(count = null)?.toString()))
+                val splitId = Ids.deterministicId("event_split:$id:$occurrenceKey")
+                val splitBefore = rows.getEvent(splitId)
+                val splitDraft = draft.copy(recurrence = draft.recurrence?.let(RRule::parse)?.copy(count = null)?.toString())
+                writer.save(adapter, splitBefore, splitDraft.toEntity(splitId, splitBefore?.createdAt ?: now).copy(updatedAt = now))
+                setReminders(splitId, splitDraft.reminderOffsetsMin)
             }
             EditScope.All -> Unit
         }
@@ -129,7 +143,7 @@ class EventRepository @Inject constructor(
                 val existing = dao.findOverride(id, occurrenceKey)
                 writer.save(
                     overrideAdapter, existing,
-                    (existing ?: EventOverrideEntity(Ids.newId(now), id, occurrenceKey, createdAt = now))
+                    (existing ?: EventOverrideEntity(Ids.deterministicId("event_override:$id:$occurrenceKey"), id, occurrenceKey, createdAt = now))
                         .copy(cancelled = true, deletedAt = null, updatedAt = now),
                 )
             }
@@ -157,17 +171,34 @@ class EventRepository @Inject constructor(
     }
 
     /** "All occurrences" edit made from a later occurrence: apply the time delta to the series start. */
-    private fun shiftSeries(master: Event, draft: EventDraft, occurrenceKey: Long): EventDraft = if (draft.allDay) {
-        val delta = (draft.startDate?.toEpochDay() ?: occurrenceKey) - occurrenceKey
-        val newStart = (master.startDate ?: draft.startDate)?.plusDays(delta)
-        val span = draft.startDate?.let { s -> draft.endDateExclusive?.let { Duration.ofDays(it.toEpochDay() - s.toEpochDay()) } }
-        draft.copy(startDate = newStart, endDateExclusive = span?.let { newStart?.plusDays(it.toDays()) })
-    } else {
-        val orig = java.time.Instant.ofEpochMilli(occurrenceKey).atZone(master.zone)
-        val delta = draft.start?.let { Duration.between(orig, it) } ?: Duration.ZERO
-        val len = if (draft.start != null && draft.end != null) Duration.between(draft.start, draft.end) else Duration.ofHours(1)
-        val newStart = (master.start ?: draft.start)?.plus(delta)
-        draft.copy(start = newStart, end = newStart?.plus(len))
+    private fun shiftSeries(master: Event, draft: EventDraft, occurrenceKey: Long): EventDraft {
+        val origDate = if (master.allDay) {
+            LocalDate.ofEpochDay(occurrenceKey)
+        } else {
+            java.time.Instant.ofEpochMilli(occurrenceKey).atZone(master.zone).toLocalDate()
+        }
+        return if (draft.allDay) {
+            val targetDate = draft.startDate ?: draft.start?.toLocalDate() ?: origDate
+            val deltaDays = targetDate.toEpochDay() - origDate.toEpochDay()
+            val baseStart = master.startDate ?: master.start?.withZoneSameInstant(master.zone)?.toLocalDate() ?: targetDate
+            val newStart = baseStart.plusDays(deltaDays)
+            val span = draft.startDate?.let { s ->
+                draft.endDateExclusive?.let { Duration.ofDays((it.toEpochDay() - s.toEpochDay()).coerceAtLeast(1)) }
+            } ?: Duration.ofDays(1)
+            draft.copy(startDate = newStart, endDateExclusive = newStart.plusDays(span.toDays()))
+        } else {
+            val origStart = if (master.allDay) {
+                origDate.atTime(draft.start?.toLocalTime() ?: java.time.LocalTime.of(9, 0)).atZone(master.zone)
+            } else {
+                java.time.Instant.ofEpochMilli(occurrenceKey).atZone(master.zone)
+            }
+            val targetStart = draft.start ?: origStart
+            val delta = Duration.between(origStart, targetStart)
+            val len = if (draft.start != null && draft.end != null) Duration.between(draft.start, draft.end) else Duration.ofHours(1)
+            val masterStart = master.start ?: master.startDate?.atTime(targetStart.toLocalTime())?.atZone(targetStart.zone) ?: targetStart
+            val newStart = masterStart.plus(delta)
+            draft.copy(start = newStart, end = newStart.plus(len))
+        }
     }
 
     private suspend fun setReminders(eventId: String, offsets: List<Int>) {

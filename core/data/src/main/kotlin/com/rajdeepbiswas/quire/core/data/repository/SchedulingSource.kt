@@ -18,7 +18,7 @@ import java.time.ZonedDateTime
 import javax.inject.Inject
 
 /** Read side for the reminder scheduler + the device-local `scheduled_alarm` ledger. */
-class SchedulingSource @Inject constructor(
+class SchedulingSource private constructor(
     private val taskDao: TaskDao,
     private val extras: TaskExtrasDao,
     private val reminderDao: ReminderDao,
@@ -28,7 +28,34 @@ class SchedulingSource @Inject constructor(
     private val ledger: ScheduledAlarmDao,
     private val events: EventRepository,
     private val settings: SettingsRepository,
+    private val alarms: AlarmRepository?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
 ) {
+    @Inject
+    constructor(
+        taskDao: TaskDao,
+        extras: TaskExtrasDao,
+        reminderDao: ReminderDao,
+        eventDao: EventDao,
+        alarmDao: AlarmDao,
+        settingsDao: SettingsDao,
+        ledger: ScheduledAlarmDao,
+        events: EventRepository,
+        settings: SettingsRepository,
+        alarms: AlarmRepository,
+    ) : this(taskDao, extras, reminderDao, eventDao, alarmDao, settingsDao, ledger, events, settings, alarms, Unit)
+
+    constructor(
+        taskDao: TaskDao,
+        extras: TaskExtrasDao,
+        reminderDao: ReminderDao,
+        eventDao: EventDao,
+        alarmDao: AlarmDao,
+        settingsDao: SettingsDao,
+        ledger: ScheduledAlarmDao,
+        events: EventRepository,
+        settings: SettingsRepository,
+    ) : this(taskDao, extras, reminderDao, eventDao, alarmDao, settingsDao, ledger, events, settings, null, Unit)
     /** Emits whenever anything that affects scheduling changes. */
     fun changes(): Flow<Unit> = combine(
         taskDao.observeAll(), reminderDao.observeOwnersWithReminders(), eventDao.observeAll(),
@@ -58,6 +85,16 @@ class SchedulingSource @Inject constructor(
             fires += Fire("b:${at.toLocalDate()}", Fire.Kind.Brief, "brief", at.toInstant().toEpochMilli(), DeliveryMode.Notification, "Your day", "")
         }
         return fires
+    }
+
+    suspend fun disableIfOneShot(alarmId: String, nowMillis: Long) {
+        val repo = alarms
+        if (repo != null) {
+            val existing = repo.get(alarmId)
+            if (existing != null && existing.days.isEmpty() && existing.enabled) repo.setEnabled(alarmId, false)
+        } else {
+            alarmDao.disableIfOneShot(alarmId, nowMillis)
+        }
     }
 
     suspend fun ledger(): List<ScheduledAlarmEntity> = ledger.all()

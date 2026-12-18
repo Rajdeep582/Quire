@@ -8,6 +8,7 @@ import com.rajdeepbiswas.quire.core.sync.SyncAuthException
 import com.rajdeepbiswas.quire.core.sync.SyncBackend
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -45,7 +46,12 @@ class SupabaseSyncBackend @Inject constructor(private val client: SupabaseClient
                 },
             )
         }
-        val result = client.postgrest.rpc("sync_push", payload).decodeAs<JsonArray>()
+        val result = try {
+            client.postgrest.rpc("sync_push", payload).decodeAs<JsonArray>()
+        } catch (e: RestException) {
+            if (e.statusCode == 401 || e.statusCode == 403) throw SyncAuthException("Unauthorized (${e.statusCode})")
+            throw e
+        }
         return result.map { element ->
             val o = element.jsonObject
             PushResult(
@@ -63,13 +69,18 @@ class SupabaseSyncBackend @Inject constructor(private val client: SupabaseClient
 
     override suspend fun pull(since: Long, limit: Int): List<PulledRow> {
         requireSession()
-        val result = client.postgrest.rpc(
-            "sync_pull",
-            buildJsonObject {
-                put("since", since)
-                put("max_rows", limit)
-            },
-        ).decodeAs<JsonArray>()
+        val result = try {
+            client.postgrest.rpc(
+                "sync_pull",
+                buildJsonObject {
+                    put("since", since)
+                    put("max_rows", limit)
+                },
+            ).decodeAs<JsonArray>()
+        } catch (e: RestException) {
+            if (e.statusCode == 401 || e.statusCode == 403) throw SyncAuthException("Unauthorized (${e.statusCode})")
+            throw e
+        }
         return result.map {
             val o = it.jsonObject
             PulledRow(o["entity"]!!.jsonPrimitive.content, o["row"] as JsonObject)

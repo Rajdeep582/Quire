@@ -25,8 +25,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneId
 import javax.crypto.Cipher
 import javax.inject.Inject
 
@@ -37,7 +41,7 @@ data class DiaryUiState(
     val lock: DiaryLockState? = null,
     val entries: List<DiaryEntry> = emptyList(),
     val month: YearMonth? = null,
-    val today: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.ofEpochDay(0L),
     val busy: Boolean = false,
     val error: String? = null,
     val recoveryKey: String? = null,
@@ -48,6 +52,7 @@ data class DiaryUiState(
     val offerFingerprint: Boolean = false,
     /** Unlocked through account recovery: a new passphrase must be chosen. */
     val mustReset: Boolean = false,
+    val zone: ZoneId = ZoneId.of("UTC"),
 ) {
     val months: List<YearMonth> get() = entries.map { YearMonth.from(it.date) }.distinct().sortedDescending()
     val visible: List<DiaryEntry> get() = month?.let { m -> entries.filter { YearMonth.from(it.date) == m } } ?: entries
@@ -63,7 +68,7 @@ class DiaryViewModel @Inject constructor(
     private val ui = MutableStateFlow(DiaryUiState())
 
     val state: StateFlow<DiaryUiState> = combine(diary.lockState, diary.entries, ui, prefs.preferences) { lock, entries, u, p ->
-        u.copy(lock = lock, entries = entries.sortedWith(compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }), today = clock.today(), prefs = p)
+        u.copy(lock = lock, entries = entries.sortedWith(compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }), today = clock.today(), prefs = p, zone = clock.zone())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiaryUiState())
 
     init {
@@ -160,7 +165,7 @@ data class DiaryEntryUiState(
     val loading: Boolean = true,
     val locked: Boolean = false,
     val id: String? = null,
-    val date: LocalDate = LocalDate.now(),
+    val date: LocalDate = LocalDate.ofEpochDay(0L),
     val payload: DiaryPayload = DiaryPayload(),
     val editing: Boolean = true,
     val conflict: Boolean = false,
@@ -168,6 +173,8 @@ data class DiaryEntryUiState(
     val nextId: String? = null,
     val saved: Boolean = true,
     val closed: Boolean = false,
+    val today: LocalDate = LocalDate.ofEpochDay(0L),
+    val nowTime: LocalTime = LocalTime.NOON,
 )
 
 @HiltViewModel(assistedFactory = DiaryEntryViewModel.Factory::class)
@@ -185,11 +192,13 @@ class DiaryEntryViewModel @AssistedInject constructor(
 
     private val _state = MutableStateFlow(DiaryEntryUiState())
     val state: StateFlow<DiaryEntryUiState> = _state.asStateFlow()
+    private val saveMutex = Mutex()
+    @Volatile private var deleted = false
 
     init {
         viewModelScope.launch {
             if (diary.lockState.first() != DiaryLockState.Unlocked) {
-                _state.value = DiaryEntryUiState(loading = false, locked = true)
+                _state.value = DiaryEntryUiState(loading = false, locked = true, today = clock.today(), nowTime = clock.localNow().toLocalTime())
                 return@launch
             }
             load(key.id, key.edit)
@@ -204,16 +213,19 @@ class DiaryEntryViewModel @AssistedInject constructor(
         val entry = id?.let { diary.get(it) }
         val all = diary.entries.first().sortedWith(compareBy<DiaryEntry> { it.date }.thenBy { it.createdAt })
         val i = all.indexOfFirst { it.id == entry?.id }
+        val today = clock.today()
         _state.value = DiaryEntryUiState(
             loading = false,
             id = entry?.id,
-            date = entry?.date ?: key.epochDay?.let(LocalDate::ofEpochDay) ?: clock.today(),
+            date = entry?.date ?: key.epochDay?.let(LocalDate::ofEpochDay) ?: today,
             payload = entry?.let { DiaryPayload(1, it.title, it.body, it.font, it.fontSize, it.lineSpacing, it.mood, it.words) }
                 ?: DiaryPayload(font = p.diaryFont, size = p.diaryFontSize, spacing = p.diaryLineSpacing),
             editing = edit || entry == null,
             conflict = entry?.conflictOf != null,
             prevId = all.getOrNull(i - 1)?.id?.takeIf { i > 0 },
             nextId = all.getOrNull(i + 1)?.id?.takeIf { i >= 0 },
+            today = today,
+            nowTime = clock.localNow().toLocalTime(),
         )
     }
 
@@ -229,22 +241,30 @@ class DiaryEntryViewModel @AssistedInject constructor(
         if (_state.value.id == null) _state.update { it.copy(closed = true) }
     }
 
-    fun delete() = viewModelScope.launch {
-        _state.value.id?.let { diary.delete(it) }
+    fun delete() {
+        deleted = true
+        val existingId = _state.value.id
         _state.update { it.copy(closed = true, saved = true) }
+        if (existingId != null) {
+            appScope.launch { diary.delete(existingId) }
+        }
     }
 
-    private suspend fun flush() {
+    private suspend fun flush() = saveMutex.withLock {
+        if (deleted) return@withLock
         val s = _state.value
-        if (s.saved || s.locked) return
-        if (s.id == null && s.payload.body.isBlank() && s.payload.title.isBlank()) return
+        if (s.saved || s.locked) return@withLock
+        if (s.id == null && s.payload.body.isBlank() && s.payload.title.isBlank()) return@withLock
         val id = diary.save(s.id, s.date, s.payload)
         _state.update { it.copy(id = id, saved = true) }
     }
 
-    fun saveNow() = viewModelScope.launch { flush() }
+    fun saveNow() {
+        appScope.launch { runCatching { flush() } }
+    }
 
     override fun onCleared() {
+        if (deleted) return
         // Leaving the screen mid-edit still saves (while the diary is unlocked).
         appScope.launch { runCatching { flush() } }
     }

@@ -79,7 +79,7 @@ data class CreateUiState(
     val saved: CreateType? = null,
     val savedId: String? = null,
     val linkResults: List<SearchResult> = emptyList(),
-    val today: LocalDate = LocalDate.now(),
+    val today: LocalDate = LocalDate.ofEpochDay(0L),
 )
 
 @HiltViewModel(assistedFactory = CreateViewModel.Factory::class)
@@ -194,6 +194,8 @@ class CreateViewModel @AssistedInject constructor(
             r.endTime?.let { t -> f = f.copy(endTime = t, endDate = f.date) }
             r.rrule?.let { rr -> f = f.copy(repeat = rr.toString()) }
             if (r.reminderOffsetsMin.isNotEmpty()) f = f.copy(reminders = r.reminderOffsetsMin)
+            if (r.priority != TaskPriority.None) f = f.copy(priority = r.priority)
+            r.list?.let { l -> f = f.copy(listName = l, listId = null) }
             if (r.kind == QuickCaptureParser.Kind.Event) f = f.copy(type = CreateType.Event)
             it.copy(form = f.withEnd(), parsedTitle = r.title, detected = true, aiUsed = true)
         }
@@ -202,7 +204,7 @@ class CreateViewModel @AssistedInject constructor(
     fun save() {
         val s = _state.value
         val f = s.form
-        val title = (s.parsedTitle?.takeIf { it.isNotBlank() } ?: f.title).trim()
+        val title = (if (s.detected && s.parsedTitle != null) s.parsedTitle else f.title).trim()
         if (title.isBlank()) {
             _state.update { it.copy(error = "Add a title") }
             return

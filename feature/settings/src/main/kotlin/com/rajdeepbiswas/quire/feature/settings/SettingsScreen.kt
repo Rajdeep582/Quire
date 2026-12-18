@@ -207,10 +207,18 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             dismissLabel = stringResource(R.string.settings_cancel), destructive = true,
         )
     }
+    var deleteStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(state.deleting) {
+        if (state.deleting) deleteStarted = true
+        else if (deleteStarted) {
+            deleteStarted = false
+            confirmDelete = false
+        }
+    }
     if (confirmDelete) {
         QuireDialog(
             "Delete your account?", "This permanently deletes your account and everything synced to the cloud, on every device. Export first if you want a copy.",
-            if (state.deleting) "Deleting…" else "Delete forever", { if (!state.deleting) { viewModel.deleteAccount(); confirmDelete = false } }, { confirmDelete = false }, destructive = true,
+            if (state.deleting) "Deleting…" else "Delete forever", { if (!state.deleting) viewModel.deleteAccount() }, { if (!state.deleting) confirmDelete = false }, destructive = true,
         )
     }
 }

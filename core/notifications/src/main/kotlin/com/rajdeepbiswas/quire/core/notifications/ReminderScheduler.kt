@@ -45,16 +45,30 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
-    suspend fun reconcile(reason: String) = mutex.withLock {
+    suspend fun reconcile(reason: String) = mutex.withLock { reconcileLocked(reason, forceRearm = false) }
+
+    /** Rebuilds all scheduled alarms/reminders after a system change (boot/time/zone) while keeping active future snoozes. */
+    suspend fun rearmSystemChange(reason: String, forceRearm: Boolean = true) = mutex.withLock {
+        reconcileLocked(reason, forceRearm = forceRearm)
+    }
+
+    private suspend fun reconcileLocked(reason: String, forceRearm: Boolean) {
         runCatching {
-            val now = Instant.ofEpochMilli(clock.nowMillis()).atZone(clock.zone())
+            val nowMillis = clock.nowMillis()
+            val now = Instant.ofEpochMilli(nowMillis).atZone(clock.zone())
             val desired = source.desired(now, now.plusDays(WINDOW_DAYS)).associateBy { it.key }
             val current = source.ledger()
-            val keep = current.filter { it.kind == Fire.Kind.Snooze.stored && it.fireAt > clock.nowMillis() }.map { it.key }.toSet()
+            val keep = current.filter { it.kind == Fire.Kind.Snooze.stored && it.fireAt > nowMillis }.map { it.key }.toSet()
             for (c in current) {
+                if (c.key in keep) {
+                    if (forceRearm) {
+                        val mode = DeliveryMode.fromStored(c.mode) ?: DeliveryMode.Notification
+                        gateway.schedule(Fire(c.key, Fire.Kind.Snooze, c.ownerId, c.fireAt, mode, c.title, c.body), c.requestCode)
+                    }
+                    continue
+                }
                 val d = desired[c.key]
-                if (c.key in keep) continue
-                if (d == null || d.fireAt != c.fireAt || d.mode.stored != c.mode || d.title != c.title || d.body != c.body) {
+                if (forceRearm || d == null || d.fireAt != c.fireAt || d.mode.stored != c.mode || d.title != c.title || d.body != c.body) {
                     gateway.cancel(c.requestCode)
                     source.forget(c.key)
                 }
@@ -80,7 +94,17 @@ class ReminderScheduler @Inject constructor(
         source.record(fire, code)
     }
 
-    suspend fun fired(key: String) = mutex.withLock { source.forget(key) }
+    suspend fun fired(key: String) = mutex.withLock {
+        val entry = source.ledger().firstOrNull { it.key == key }
+        if (entry != null) {
+            if (entry.kind == Fire.Kind.Alarm.stored) {
+                source.disableIfOneShot(entry.ownerId, clock.nowMillis())
+            }
+            gateway.cancel(entry.requestCode)
+        }
+        source.forget(key)
+        mirror.write(source.ledger().filter { it.mode == DeliveryMode.Alarm.stored })
+    }
 
     suspend fun cancelAll() = mutex.withLock {
         source.ledger().forEach { gateway.cancel(it.requestCode) }

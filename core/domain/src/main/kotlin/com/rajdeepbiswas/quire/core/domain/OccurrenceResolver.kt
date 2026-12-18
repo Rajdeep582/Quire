@@ -45,7 +45,7 @@ object OccurrenceResolver {
         windowEnd: ZonedDateTime,
         zone: ZoneId = now.zone,
     ): List<Fire> {
-        val from = now.minusMinutes(1).toInstant().toEpochMilli()
+        val from = now.toInstant().toEpochMilli() + 1
         val to = windowEnd.toInstant().toEpochMilli()
         val out = ArrayList<Fire>()
 
@@ -101,7 +101,8 @@ object OccurrenceResolver {
     /** Next ring strictly after [after], honouring repeat days and skip-next. One-shot when no days. */
     fun nextAlarm(alarm: Alarm, after: ZonedDateTime): ZonedDateTime? {
         if (!alarm.enabled) return null
-        for (i in 0..8) {
+        val horizon = if (alarm.days.isEmpty()) 1 else 15
+        for (i in 0..horizon) {
             val date = after.toLocalDate().plusDays(i.toLong())
             if (alarm.days.isNotEmpty() && date.dayOfWeek !in alarm.days) continue
             if (alarm.skipNextDate == date) continue

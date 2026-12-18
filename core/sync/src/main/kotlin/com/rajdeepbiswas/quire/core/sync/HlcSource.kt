@@ -41,10 +41,32 @@ class HlcSource @Inject constructor(
     private var generator: HlcGenerator? = null
 
     suspend fun get(): HlcGenerator = mutex.withLock {
-        generator ?: HlcGenerator(
-            node = deviceId.value,
-            wallClock = clock::nowMillis,
-            initial = meta.get()?.lastHlc?.let(Hlc::parse),
-        ).also { generator = it }
+        generator ?: run {
+            val saved = meta.get()
+            val parsed = saved?.lastHlc?.let(Hlc::parse)
+            val initial = if (parsed != null && saved.cursor == 0L && parsed.wallMillis > clock.nowMillis() + 300_000L) {
+                null
+            } else {
+                parsed
+            }
+            HlcGenerator(
+                node = deviceId.value,
+                wallClock = clock::nowMillis,
+                initial = initial,
+            ).also { generator = it }
+        }
+    }
+
+    suspend fun reset() = mutex.withLock {
+        generator = null
+    }
+
+    suspend fun resetOnSkew() = mutex.withLock {
+        val cur = meta.get() ?: return@withLock
+        val existing = cur.lastHlc?.let(Hlc::parse)
+        if (existing != null && existing.wallMillis > clock.nowMillis() + 300_000L) {
+            meta.upsert(cur.copy(lastHlc = null))
+            generator = null
+        }
     }
 }

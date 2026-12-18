@@ -118,7 +118,13 @@ fun SearchRoute(viewModel: SearchViewModel = hiltViewModel()) {
                 SearchResult.Kind.entries.forEach { kind ->
                     val group = state.results.filter { it.kind == kind }
                     if (group.isNotEmpty()) {
-                        item(key = "h$kind") { SectionHeader(kind.name + "s", count = group.size) }
+                        val header = when (kind) {
+                            SearchResult.Kind.Task -> "Tasks"
+                            SearchResult.Kind.Event -> "Events"
+                            SearchResult.Kind.Note -> "Notes"
+                            SearchResult.Kind.Diary -> "Diaries"
+                        }
+                        item(key = "h$kind") { SectionHeader(header, count = group.size) }
                         items(group, key = { "${it.kind}${it.id}" }) { r ->
                             SettingRow(
                                 r.title, subtitle = r.subtitle,

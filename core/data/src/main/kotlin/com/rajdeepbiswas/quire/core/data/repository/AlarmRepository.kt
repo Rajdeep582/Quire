@@ -5,6 +5,7 @@ import com.rajdeepbiswas.quire.core.common.Ids
 import com.rajdeepbiswas.quire.core.database.dao.AlarmDao
 import com.rajdeepbiswas.quire.core.database.dao.SyncRowsDao
 import com.rajdeepbiswas.quire.core.database.entity.AlarmEntity
+import com.rajdeepbiswas.quire.core.domain.OccurrenceResolver
 import com.rajdeepbiswas.quire.core.model.Alarm
 import com.rajdeepbiswas.quire.core.sync.LocalWriter
 import com.rajdeepbiswas.quire.core.sync.adapter.AlarmSyncAdapter
@@ -58,18 +59,7 @@ class AlarmRepository @Inject constructor(
 
     companion object {
         /** Next ring time strictly after [after], honouring repeat days and skip-next. One-shot when no days. */
-        fun nextFire(alarm: Alarm, after: ZonedDateTime): ZonedDateTime? {
-            if (!alarm.enabled) return null
-            val zone = after.zone
-            for (i in 0..8) {
-                val date = after.toLocalDate().plusDays(i.toLong())
-                if (alarm.days.isNotEmpty() && date.dayOfWeek !in alarm.days) continue
-                if (alarm.skipNextDate == date) continue
-                val at = LocalDateTime.of(date, alarm.time).atZone(zone)
-                if (at.isAfter(after)) return at
-            }
-            return null
-        }
+        fun nextFire(alarm: Alarm, after: ZonedDateTime): ZonedDateTime? = OccurrenceResolver.nextAlarm(alarm, after)
 
         fun describeDays(days: Set<DayOfWeek>): String = when {
             days.isEmpty() -> "Once"

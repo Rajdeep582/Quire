@@ -29,12 +29,13 @@ enum class CalendarView { Month, Week, Day }
 
 data class CalendarUiState(
     val view: CalendarView = CalendarView.Month,
-    val selected: LocalDate = LocalDate.now(),
-    val today: LocalDate = LocalDate.now(),
+    val selected: LocalDate = LocalDate.ofEpochDay(0L),
+    val today: LocalDate = LocalDate.ofEpochDay(0L),
     val weekStart: DayOfWeek = DayOfWeek.MONDAY,
     val occurrences: List<EventOccurrence> = emptyList(),
     val tasks: List<Task> = emptyList(),
     val loading: Boolean = true,
+    val nowTime: java.time.LocalTime = java.time.LocalTime.MIDNIGHT,
 ) {
     val month: YearMonth get() = YearMonth.from(selected)
     val weekDays: List<LocalDate> get() = selected.with(TemporalAdjusters.previousOrSame(weekStart)).let { s -> (0L..6L).map { s.plusDays(it) } }
@@ -51,7 +52,14 @@ class CalendarViewModel @Inject constructor(
     settings: SettingsRepository,
     private val clock: Clock,
 ) : ViewModel() {
-    private val ui = MutableStateFlow(CalendarUiState(selected = clock.today(), today = clock.today()))
+    private val ui = MutableStateFlow(
+        CalendarUiState(
+            selected = clock.today(),
+            today = clock.today(),
+            nowTime = clock.localNow().toLocalTime(),
+        ),
+    )
+    private var appliedInitialEpochDay: Long? = null
 
     /** Range loaded = the visible month grid (± a week) so month/week/day all render from one query. */
     private val range = ui.map { s -> s.month.atDay(1).minusDays(7) to s.month.atEndOfMonth().plusDays(7) }
@@ -62,8 +70,22 @@ class CalendarViewModel @Inject constructor(
         tasks.observeTasks(),
         settings.settings,
     ) { u, occ, all, s ->
-        u.copy(occurrences = occ, tasks = all.filter { it.dueDate != null && !it.isDone }, weekStart = s.weekStart, today = clock.today(), loading = false)
+        u.copy(
+            occurrences = occ,
+            tasks = all.filter { it.dueDate != null && !it.isDone },
+            weekStart = s.weekStart,
+            today = clock.today(),
+            nowTime = clock.localNow().toLocalTime(),
+            loading = false,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
+
+    fun applyInitialDayIfNeeded(epochDay: Long?) {
+        if (epochDay == null || appliedInitialEpochDay == epochDay) return
+        appliedInitialEpochDay = epochDay
+        select(LocalDate.ofEpochDay(epochDay))
+        setView(CalendarView.Day)
+    }
 
     fun select(date: LocalDate) = ui.update { it.copy(selected = date) }
     fun setView(v: CalendarView) = ui.update { it.copy(view = v) }
